@@ -1,5 +1,7 @@
 <?php
 require_once "../modelos/Diseno.php";
+//Validación de la subida de documentos (guardar_comprobante*)
+require_once "../config/subida_documentos.php";
 
 $diseno = new Diseno();
 
@@ -3589,20 +3591,24 @@ switch ($_GET["op"]) {
 
 	case 'guardar_comprobante':
 
-		$idpedido_doc = $_POST['idpedido_doc'];
-		$ar_coment = $_FILES["ar_comprob"];
-		$nom = $_FILES['ar_comprob']['name'];
-		$ruta_anterior = $_FILES['ar_comprob']['tmp_name'];
-
-		$ruta_idop = "../files/" . $idpedido_doc;
-
-		if (!file_exists($ruta_idop)) {
-			mkdir($ruta_idop, 0755, true);
+		subida_exigir_sesion();
+		$idpedido_doc = subida_carpeta(isset($_POST['idpedido_doc']) ? $_POST['idpedido_doc'] : '');
+		$subida = subida_guardar('ar_comprob', $idpedido_doc);
+		if (!$subida['ok']) {
+			subida_responder_error($subida['message']);
+			break;
 		}
-
-		$ruta = "../files/" . $idpedido_doc . "/" . $nom;
-		move_uploaded_file($ruta_anterior, $ruta);
-		$rspta = $diseno->guardar_comprobante($nom, $idpedido_doc);
+		$nom = $subida['nombre'];
+		//Con PHP 8 un error de la base lanza excepción; en 7.4 devuelve false/null
+		try {
+			$rspta = $diseno->guardar_comprobante($nom, $idpedido_doc);
+		} catch (Throwable $e) {
+			$rspta = false;
+		}
+		if (!$rspta) {
+			subida_deshacer($subida);
+			break;
+		}
 		echo json_encode($rspta);
 		break;
 
@@ -6254,81 +6260,105 @@ switch ($_GET["op"]) {
 
 	case 'guardar_comprobante_lic1':
 
-		$idpedido = $_POST['idpedido'];
-
-		$ar_coment = $_FILES["ar_comprob_lic1"];
-		$nom = '1_' . $_FILES['ar_comprob_lic1']['name'];
-		$ruta_anterior = $_FILES['ar_comprob_lic1']['tmp_name'];
-		$ruta_idop = "../files/" . $idpedido;
-		if (!file_exists($ruta_idop)) {
-			mkdir($ruta_idop, 0755, true);
+		subida_exigir_sesion();
+		$idpedido = subida_carpeta(isset($_POST['idpedido']) ? $_POST['idpedido'] : '');
+		$subida = subida_guardar('ar_comprob_lic1', $idpedido, '1_');
+		if (!$subida['ok']) {
+			subida_responder_error($subida['message']);
+			break;
 		}
-		$ruta = "../files/" . $idpedido . "/" . $nom;
-		move_uploaded_file($ruta_anterior, $ruta);
+		$nom = $subida['nombre'];
 
 		$tipo_doc_lic = "2";
 
-		$rspta = $diseno->guardar_comprobante_lic1($nom, $idpedido, $tipo_doc_lic);
+		//Con PHP 8 un error de la base lanza excepción; en 7.4 devuelve false/null
+		try {
+			$rspta = $diseno->guardar_comprobante_lic1($nom, $idpedido, $tipo_doc_lic);
+		} catch (Throwable $e) {
+			$rspta = false;
+		}
+		if (!$rspta) {
+			subida_deshacer($subida);
+			break;
+		}
 		echo json_encode($rspta);
 		break;
 
 	case 'guardar_comprobante_lic2':
 
-		$idpedido = $_POST['idpedido'];
-
-		$ar_coment = $_FILES["ar_comprob_lic2"];
-		$nom = '2_' . $_FILES['ar_comprob_lic2']['name'];
-		$ruta_anterior = $_FILES['ar_comprob_lic2']['tmp_name'];
-		$ruta_idop = "../files/" . $idpedido;
-		if (!file_exists($ruta_idop)) {
-			mkdir($ruta_idop, 0755, true);
+		subida_exigir_sesion();
+		$idpedido = subida_carpeta(isset($_POST['idpedido']) ? $_POST['idpedido'] : '');
+		$subida = subida_guardar('ar_comprob_lic2', $idpedido, '2_');
+		if (!$subida['ok']) {
+			subida_responder_error($subida['message']);
+			break;
 		}
-		$ruta = "../files/" . $idpedido . "/" . $nom;
-		move_uploaded_file($ruta_anterior, $ruta);
+		$nom = $subida['nombre'];
 
 		$tipo_doc_lic = "3";
 
-		$rspta = $diseno->guardar_comprobante_lic2($nom, $idpedido, $tipo_doc_lic);
+		//Con PHP 8 un error de la base lanza excepción; en 7.4 devuelve false/null
+		try {
+			$rspta = $diseno->guardar_comprobante_lic2($nom, $idpedido, $tipo_doc_lic);
+		} catch (Throwable $e) {
+			$rspta = false;
+		}
+		if (!$rspta) {
+			subida_deshacer($subida);
+			break;
+		}
 		echo json_encode($rspta);
 		break;
 
 	case 'guardar_comprobante_lic3':
 
-		$idpedido = $_POST['idpedido'];
-
-		$ar_coment = $_FILES["ar_comprob_lic3"];
-		$nom = '3_' . $_FILES['ar_comprob_lic3']['name'];
-		$ruta_anterior = $_FILES['ar_comprob_lic3']['tmp_name'];
-		$ruta_idop = "../files/" . $idpedido;
-		if (!file_exists($ruta_idop)) {
-			mkdir($ruta_idop, 0755, true);
+		subida_exigir_sesion();
+		$idpedido = subida_carpeta(isset($_POST['idpedido']) ? $_POST['idpedido'] : '');
+		$subida = subida_guardar('ar_comprob_lic3', $idpedido, '3_');
+		if (!$subida['ok']) {
+			subida_responder_error($subida['message']);
+			break;
 		}
-		$ruta = "../files/" . $idpedido . "/" . $nom;
-		move_uploaded_file($ruta_anterior, $ruta);
+		$nom = $subida['nombre'];
 
 		$tipo_doc_lic = "4";
 
-		$rspta = $diseno->guardar_comprobante_lic3($nom, $idpedido, $tipo_doc_lic);
+		//Con PHP 8 un error de la base lanza excepción; en 7.4 devuelve false/null
+		try {
+			$rspta = $diseno->guardar_comprobante_lic3($nom, $idpedido, $tipo_doc_lic);
+		} catch (Throwable $e) {
+			$rspta = false;
+		}
+		if (!$rspta) {
+			subida_deshacer($subida);
+			break;
+		}
 		echo json_encode($rspta);
 		break;
 
 	case 'guardar_comprobante_lic4':
 
-		$idpedido = $_POST['idpedido'];
-
-		$ar_coment = $_FILES["ar_comprob_lic4"];
-		$nom = '4_' . $_FILES['ar_comprob_lic4']['name'];
-		$ruta_anterior = $_FILES['ar_comprob_lic4']['tmp_name'];
-		$ruta_idop = "../files/" . $idpedido;
-		if (!file_exists($ruta_idop)) {
-			mkdir($ruta_idop, 0755, true);
+		subida_exigir_sesion();
+		$idpedido = subida_carpeta(isset($_POST['idpedido']) ? $_POST['idpedido'] : '');
+		$subida = subida_guardar('ar_comprob_lic4', $idpedido, '4_');
+		if (!$subida['ok']) {
+			subida_responder_error($subida['message']);
+			break;
 		}
-		$ruta = "../files/" . $idpedido . "/" . $nom;
-		move_uploaded_file($ruta_anterior, $ruta);
+		$nom = $subida['nombre'];
 
 		$tipo_doc_lic = "5";
 
-		$rspta = $diseno->guardar_comprobante_lic4($nom, $idpedido, $tipo_doc_lic);
+		//Con PHP 8 un error de la base lanza excepción; en 7.4 devuelve false/null
+		try {
+			$rspta = $diseno->guardar_comprobante_lic4($nom, $idpedido, $tipo_doc_lic);
+		} catch (Throwable $e) {
+			$rspta = false;
+		}
+		if (!$rspta) {
+			subida_deshacer($subida);
+			break;
+		}
 		echo json_encode($rspta);
 		break;
 
@@ -6964,8 +6994,15 @@ switch ($_GET["op"]) {
 
 	case 'consul_nom_arch':
 
-		$idpedido = $_POST['idpedido'];
-		$ar_comprob = $_POST['ar_comprob'];
+		//Busca con el mismo nombre limpio con el que guardar_comprobante guardaría el archivo
+		subida_exigir_sesion();
+		$idpedido = subida_carpeta(isset($_POST['idpedido']) ? $_POST['idpedido'] : '');
+		$final = subida_nombre_final(isset($_POST['ar_comprob']) ? $_POST['ar_comprob'] : '');
+		if ($idpedido == '' || $final['error'] != '') {
+			subida_responder_error($idpedido == '' ? 'Pedido no válido. Recargue la página e intente de nuevo.' : $final['error']);
+			break;
+		}
+		$ar_comprob = $final['nombre'];
 
 		$rspta = $diseno->consul_nom_arch($idpedido, $ar_comprob);
 		echo json_encode($rspta);

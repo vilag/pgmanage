@@ -1,5 +1,9 @@
 function init()
 {
+  //Llegó aquí porque su sesión se cerró por inactividad (config/politicas.php)
+  if (/[?&]motivo=inactividad(&|$)/.test(location.search)) {
+    $(function () { bootbox.alert("Su sesión se cerró por inactividad. Vuelva a iniciar sesión."); });
+  }
 
   //alert("entra");
 //   location.href ="https://pgmanage.host/susp.php";
@@ -24,6 +28,13 @@ function login()
                 data = JSON.parse(data);
             } catch (e) {
                 bootbox.alert("No se pudo conectar con el servidor. Intenta de nuevo en unos minutos.");
+                return;
+            }
+
+            //Bloqueo por intentos fallidos o sistema en mantenimiento (ajax/usuario.php): no se inicia sesión
+            if (data && data.bloqueo)
+            {
+                bootbox.alert($("<div>").text(data.message || "No se pudo iniciar sesión.").html());
                 return;
             }
 

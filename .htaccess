@@ -5,6 +5,15 @@
 RedirectMatch 404 /\.git(/|$)
 RedirectMatch 404 /\.(gitignore|dockerignore)$
 RedirectMatch 404 /sql/.*\.sql$
+# Archivos de entorno con secretos (llave del panel de administración, credenciales de QA): nunca por internet,
+# ni aunque PHP dejara de procesarlos y se mostraran como texto
+RedirectMatch 404 /config/entorno_[^/]*\.php$
+# cli/ son scripts para Cron Jobs: no se abren por internet (además cada uno termina si no corre en línea de comandos)
+RedirectMatch 404 /cli(/|$)
 # zuno ya no se usa (2026-10-29): se bloquea por completo. Sus archivos siguen en el servidor.
 RedirectMatch 404 /zuno(/|$)
+# files/ guarda documentos subidos: ningún script ahí se ejecuta, aunque alguien reemplace files/.htaccess
+# (segunda capa; ver files/.htaccess)
+RedirectMatch 404 (?i)/files/.*\.(php\d?|phtml|pht|phar|phps|cgi|pl|py|sh)$
+RedirectMatch 404 (?i)/files/(.*/)?\.(htaccess|htpasswd|user\.ini)$
 </IfModule>

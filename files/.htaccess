@@ -1,0 +1,36 @@
+# Documentos subidos (comprobantes, licitaciones, documentos de pedido): solo se descargan, nunca se ejecutan.
+#
+# Contención de la subida de archivos de ajax/diseno.php y ajax/nuevo_pedido.php, que hoy acepta cualquier archivo:
+# aunque alguien suba un .php, el servidor no lo ejecuta. Esto NO corrige la subida (ver la segunda capa en el
+# .htaccess de la raíz y docs/privado/).
+# Se usan varios mecanismos porque cada servidor (Hostinger/LiteSpeed, Docker/Apache, XAMPP) trae módulos distintos.
+# files/download.php queda bloqueado: no se usa en el sistema y entregaba archivos sin pedir sesión.
+
+# 1. Negar scripts ejecutables y archivos de configuración del servidor
+<FilesMatch "\.(?i:php\d?|phtml|pht|phar|phps|cgi|pl|py|sh)$|^\.(htaccess|htpasswd|user\.ini)$|^php\.ini$">
+	<IfModule mod_authz_core.c>
+		Require all denied
+	</IfModule>
+	<IfModule !mod_authz_core.c>
+		Order allow,deny
+		Deny from all
+	</IfModule>
+</FilesMatch>
+
+# 2. Si lo anterior no aplicara, que PHP no procese nada de esta carpeta
+<IfModule mod_mime.c>
+	RemoveHandler .php .php3 .php4 .php5 .php7 .php8 .phtml .pht .phar
+	RemoveType .php .php3 .php4 .php5 .php7 .php8 .phtml .pht .phar
+</IfModule>
+
+# 3. HTML, SVG y XML (facturas CFDI) se entregan como texto: el navegador no los abre como página ni ejecuta su
+#    código en la sesión de quien los abre. Hay al menos un .html subido antes de 2026-10.
+<FilesMatch "\.(?i:html?|xhtml|shtml|svg|xml)$">
+	ForceType text/plain
+</FilesMatch>
+
+# 4. Y por reescritura, para servidores sin los módulos anteriores
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteRule \.(?:php\d?|phtml|pht|phar|phps)$ - [F,NC]
+</IfModule>

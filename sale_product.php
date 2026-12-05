@@ -395,7 +395,7 @@ if ($_SESSION['administrador']==1 || $_SESSION['agente_ventas1']==1 || $_SESSION
                                                   
                                                   <div class="form-group col-md-12 col-sm-12">
                                                     <label>ORDEN DE COMPRA</label><br>
-                                                    <input type="file" name="ar_comprob_lic1" id="ar_comprob_lic1" onchange="">
+                                                    <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.ppt,.pptx,.odt,.ods,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.zip,.rar,.7z,.xml" name="ar_comprob_lic1" id="ar_comprob_lic1" onchange="">
                                                     <input type="hidden" id="iddocumentos1" onchange="" value="0">
                                                   </div>
                                                   
@@ -405,7 +405,7 @@ if ($_SESSION['administrador']==1 || $_SESSION['agente_ventas1']==1 || $_SESSION
                                                   
                                                   <div class="form-group col-md-12 col-sm-12">
                                                     <label>CONTRATO</label><br>
-                                                    <input type="file" name="ar_comprob_lic2" id="ar_comprob_lic2" onchange="" >
+                                                    <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.ppt,.pptx,.odt,.ods,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.zip,.rar,.7z,.xml" name="ar_comprob_lic2" id="ar_comprob_lic2" onchange="" >
                                                     <input type="hidden" id="iddocumentos2" onchange="" value="0">
                                                   </div>
                                                 </div>
@@ -415,7 +415,7 @@ if ($_SESSION['administrador']==1 || $_SESSION['agente_ventas1']==1 || $_SESSION
                                                 
                                                   <div class="form-group col-md-12 col-sm-12">
                                                     <label>ESPECIFICACIONES</label><br>
-                                                    <input type="file" name="ar_comprob_lic3" id="ar_comprob_lic3" onchange="" >
+                                                    <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.ppt,.pptx,.odt,.ods,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.zip,.rar,.7z,.xml" name="ar_comprob_lic3" id="ar_comprob_lic3" onchange="" >
                                                     <input type="hidden" id="iddocumentos3" onchange="" value="0">
                                                   </div>
                                                 </div>
@@ -425,7 +425,7 @@ if ($_SESSION['administrador']==1 || $_SESSION['agente_ventas1']==1 || $_SESSION
                                                 
                                                   <div class="form-group col-md-12 col-sm-12">
                                                     <label>ANEXO</label><br>
-                                                    <input type="file" name="ar_comprob_lic4" id="ar_comprob_lic4" onchange="" >
+                                                    <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.ppt,.pptx,.odt,.ods,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.zip,.rar,.7z,.xml" name="ar_comprob_lic4" id="ar_comprob_lic4" onchange="" >
                                                     <input type="hidden" id="iddocumentos4" onchange="" value="0">
                                                   </div>
 

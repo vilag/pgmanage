@@ -1337,7 +1337,7 @@ if (!isset($_SESSION["nombre"])) {
 
 
                   <div class="form-group col-md-6 col-sm-6">
-                    <input type="file" name="ar_comprob" id="ar_comprob" onchange="">
+                    <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.ppt,.pptx,.odt,.ods,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.zip,.rar,.7z,.xml" name="ar_comprob" id="ar_comprob" onchange="">
                     <input type="hidden" name="idpedido_doc" id="idpedido_doc" onchange="">
                   </div>
                   <div class="form-group col-md-4 col-sm-4" align="right">

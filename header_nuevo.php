@@ -263,6 +263,9 @@
 
                 <?php if (!empty($ctx_menu['es_developer'])) { ?>
                   <li><a href="qa_refresco.php"><i class="fa fa-database"></i> Refrescar QA</a></li>
+                  <li><a href="flujos.php"><i class="fa fa-sitemap"></i> Flujos del sistema</a></li>
+                  <li><a href="soporte.php"><i class="fa fa-inbox"></i> Soporte (chat)</a></li>
+                  <li><a href="panel_admin.php"><i class="fa fa-shield"></i> Panel de administración</a></li>
                 <?php } ?>
 
 

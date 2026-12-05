@@ -1,6 +1,15 @@
 # Configuración del módulo "Refrescar QA": contiene credenciales de producción y solo existe en QA
 config/entorno_qa.php
 
+# Panel de administración: llave de cifrado del segundo factor y código de inscripción (secretos de cada servidor)
+config/entorno_admin.php
+
+# Configuración del módulo "Flujos del sistema": cada servidor decide si captura flujos y dónde guarda los eventos
+config/entorno_dev.php
+
+# Análisis de seguridad: no debe publicarse mientras el repositorio sea público
+docs/privado/
+
 # Conexión a la base de datos: cada servidor (producción, QA, equipo local) tiene la suya.
 # OJO: config/global.php todavía está en el historial de git; esta línea solo impide agregarlo de nuevo
 # si se deja de rastrear. Ver la guía de despliegue antes de quitarlo de git.

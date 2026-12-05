@@ -46,7 +46,26 @@ switch ($_GET["op"]){
 	    //Hash SHA256 en la contraseña
 		//$clavehash=hash("SHA256",$clavea);
 
+		//Límite de intentos fallidos y modo mantenimiento (panel de administración, config/ajustes_sistema.php).
+		//Las respuestas con "bloqueo" las muestra scripts/login.js; un fallo normal sigue respondiendo null.
+		require_once "../modelos/Seguridad.php";
+		$seguridad=new Seguridad();
+		$ajustes=ajustes_sistema();
+		$espera=$seguridad->segundos_bloqueo('login', $logina, $ajustes['login_max_intentos'], $ajustes['login_bloqueo_minutos']);
+		if ($espera>0)
+		{
+			echo json_encode(array('bloqueo'=>true, 'message'=>'Demasiados intentos fallidos. Intente de nuevo en '.Seguridad::texto_espera($espera).'.'));
+			break;
+		}
+
 		$fetch=$usuario->verificar($logina, $clavea);
+		$seguridad->registrar('login', $logina, isset($fetch) ? $fetch->idusuario : null, isset($fetch));
+
+		if (isset($fetch) && !empty($ajustes['mantenimiento_activo']) && !politicas_es_developer((int)$fetch->idusuario))
+		{
+			echo json_encode(array('bloqueo'=>true, 'message'=>$ajustes['mantenimiento_mensaje']));
+			break;
+		}
 
 		if (isset($fetch))
 	    {
@@ -60,6 +79,10 @@ switch ($_GET["op"]){
 	        $_SESSION['login']=$fetch->login;
 	        $_SESSION['lugar']=$fetch->lugar;
 			$_SESSION['area']=$fetch->area;
+			//Inicio del conteo de inactividad (config/politicas.php)
+			$_SESSION['ultima_actividad']=time();
+			//Un acceso al panel de administración de otra sesión en este navegador no se hereda
+			unset($_SESSION['panel_auth'], $_SESSION['panel_inscripcion'], $_SESSION['ctx_menu']);
 
 	        //Obtenemos los permisos del usuario
 	    	$marcados = $usuario->listarmarcados($fetch->idusuario);

@@ -3068,7 +3068,7 @@ function cargar_doc_lic()
 						
 	//alert(ar_comprob_lic0);
 							
-							if (ar_comprob_lic0!="") {
+							if (ar_comprob_lic0) { //Solo con archivo elegido: sin el campo en la página .val() es undefined
 
 									var parametros = new FormData($("#formulario")[0]);
 									$.ajax({
@@ -3091,7 +3091,7 @@ function cargar_doc_lic()
 							}
 
 
-							if (ar_comprob_lic1!="") {
+							if (ar_comprob_lic1) { //Solo con archivo elegido: sin el campo en la página .val() es undefined
 
 									var parametros = new FormData($("#formulario")[0]);
 									$.ajax({
@@ -3117,7 +3117,7 @@ function cargar_doc_lic()
 						
 						
 
-							if (ar_comprob_lic2!="") {
+							if (ar_comprob_lic2) { //Solo con archivo elegido: sin el campo en la página .val() es undefined
 
 
 
@@ -3149,7 +3149,7 @@ function cargar_doc_lic()
 
 						
 
-							if (ar_comprob_lic3!="") {
+							if (ar_comprob_lic3) { //Solo con archivo elegido: sin el campo en la página .val() es undefined
 
 
 
@@ -3180,7 +3180,7 @@ function cargar_doc_lic()
 
 						
 
-							if (ar_comprob_lic4!="") {
+							if (ar_comprob_lic4) { //Solo con archivo elegido: sin el campo en la página .val() es undefined
 
 
 

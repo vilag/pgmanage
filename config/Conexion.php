@@ -1,5 +1,7 @@
 <?php 
 require_once "global.php";
+//Captura de flujos del módulo de developers: sin config/entorno_dev.php no hace nada
+require_once __DIR__."/flujos_captura.php";
 
 $conexion = new mysqli(DB_HOST,DB_USERNAME,DB_PASSWORD,DB_NAME);
 
@@ -20,13 +22,15 @@ if (!function_exists('ejecutarConsulta'))
 	{
 		global $conexion;
 		$query = $conexion->query($sql);
+		if (isset($GLOBALS['flujo_captura'])) flujo_sql($sql, $query);
 		return $query;
 	}
 
 	function ejecutarConsultaSimpleFila($sql)
 	{
 		global $conexion;
-		$query = $conexion->query($sql);		
+		$query = $conexion->query($sql);
+		if (isset($GLOBALS['flujo_captura'])) flujo_sql($sql, $query);
 		$row = $query->fetch_assoc();
 		return $row;
 	}
@@ -34,8 +38,9 @@ if (!function_exists('ejecutarConsulta'))
 	function ejecutarConsulta_retornarID($sql)
 	{
 		global $conexion;
-		$query = $conexion->query($sql);		
-		return $conexion->insert_id;			
+		$query = $conexion->query($sql);
+		if (isset($GLOBALS['flujo_captura'])) flujo_sql($sql, $query);
+		return $conexion->insert_id;
 	}
 
 
@@ -46,4 +51,8 @@ if (!function_exists('ejecutarConsulta'))
 		return htmlspecialchars($str);
 	}
 }
+
+//Modo mantenimiento y cierre por inactividad (panel de administración). Corre una sola vez por petición.
+require_once __DIR__."/politicas.php";
+politicas_aplicar();
 ?>

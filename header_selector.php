@@ -8,13 +8,19 @@
 //conexión a la base (antes del nuevo menú el header no la usaba, y el hosting limita las conexiones por hora).
 //Un cambio de permisos hecho por otro usuario tarda como máximo ese tiempo en verse.
 require_once __DIR__."/config/seguridad.php";
+//Captura de flujos del módulo de developers (flujos.php): sin config/entorno_dev.php no hace nada
+require_once __DIR__."/config/flujos_captura.php";
+//Modo mantenimiento y cierre por inactividad (panel de administración). Antes de mostrar nada.
+//Lee los ajustes de una copia en archivo: no abre conexión a la base.
+require_once __DIR__."/config/politicas.php";
+politicas_aplicar();
 
 if (!defined('MENU_CACHE_SEGUNDOS')) {
   define('MENU_CACHE_SEGUNDOS', 60);
 }
 if (!defined('MENU_CACHE_VERSION')) {
   //Subir este número si cambia lo que devuelve Accesos::contexto_menu: invalida los menús ya guardados
-  define('MENU_CACHE_VERSION', 1);
+  define('MENU_CACHE_VERSION', 2);
 }
 
 //Modelo de accesos bajo demanda: incluirlo abre la conexión a la base (config/Conexion.php)
@@ -86,20 +92,39 @@ if ($usar_menu_nuevo) {
 } else {
   require 'header.php';
 }
+
+//Después del header (dentro de <body>) y antes de los scripts de la página
+echo flujo_vista(!empty($ctx_menu['es_developer']));
+
+//Chat de soporte (botón flotante): los usuarios escriben a soporte; los developers ven la bandeja (soporte.php).
+//No consulta la base al cargar: el script pregunta por mensajes nuevos a ajax/soporte_estado.php (sin base).
+//Se activa o desactiva en el panel de administración; los developers siempre ven su bandeja.
+$ajustes_chat=ajustes_sistema();
+if (!empty($ctx_menu['es_developer']) || !empty($ajustes_chat['soporte_activo'])) {
+  echo '<link rel="stylesheet" href="css/soporte_chat.css?v='.(int)@filemtime(__DIR__.'/css/soporte_chat.css').'">'
+    .'<script src="scripts/soporte_chat.js?v='.(int)@filemtime(__DIR__.'/scripts/soporte_chat.js').'" data-soporte="'
+    .(!empty($ctx_menu['es_developer']) ? 1 : 0).'" data-bienvenida="'
+    .htmlspecialchars($ajustes_chat['soporte_bienvenida'], ENT_QUOTES, 'UTF-8').'"></script>';
+}
 ?>
 
 <?php if ($puede_cambiar_menu || (!$usar_menu_nuevo && tiene_acceso('admin_accesos'))) { ?>
 <div id="switch_menu" style="position: fixed; bottom: 15px; right: 15px; z-index: 9998; background-color: #fff; box-shadow: 0px 0px 20px rgb(0,0,0,0.3); border-radius: 20px; padding: 6px 14px; font-size: 12px;">
   <?php if ($es_admin_menu) { ?>
-    <?php if ($usar_menu_nuevo) { ?>
+    <?php //El developer siempre ve el menú nuevo: aquí se muestra el menú de todos, no el suyo ?>
+    <?php if ($ctx_menu['global']==1) { ?>
       <i class="fa fa-users"></i> Menú nuevo para todos
       &nbsp;|&nbsp; <a href="#" onclick="cambiar_menu(0); return false;">Volver al menú anterior para todos</a>
     <?php } else { ?>
       <a href="#" onclick="cambiar_menu(1); return false;"><i class="fa fa-users"></i> Activar menú nuevo para todos</a>
-      &nbsp;|&nbsp; <a href="accesos.php"><i class="fa fa-key"></i> Accesos</a>
-      <?php if ($ctx_menu['es_developer']) { ?>
-        &nbsp;|&nbsp; <a href="qa_refresco.php"><i class="fa fa-database"></i> Refrescar QA</a>
+      <?php if (!$usar_menu_nuevo) { ?>
+        &nbsp;|&nbsp; <a href="accesos.php"><i class="fa fa-key"></i> Accesos</a>
       <?php } ?>
+    <?php } ?>
+    <?php if ($ctx_menu['es_developer']) { ?>
+      &nbsp;|&nbsp; <a href="flujos.php"><i class="fa fa-sitemap"></i> Flujos</a>
+      &nbsp;|&nbsp; <a href="soporte.php"><i class="fa fa-inbox"></i> Soporte</a>
+      &nbsp;|&nbsp; <a href="panel_admin.php"><i class="fa fa-shield"></i> Panel</a>
     <?php } ?>
   <?php } elseif ($usar_menu_nuevo) { ?>
     <i class="fa fa-flask"></i> Menú nuevo

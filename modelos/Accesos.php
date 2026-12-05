@@ -435,8 +435,10 @@ Class Accesos
 	// - una elección personal de "anterior" siempre se respeta (salida de emergencia ?menu=anterior);
 	// - una elección personal de "nuevo" solo cuenta si conserva el permiso de cambiar menú;
 	// - en cualquier otro caso, el menú que eligió el administrador para todos.
-	public static function menu_efectivo($es_admin, $puede_cambiar, $pref, $global)
+	//El developer siempre ve el menú nuevo: el anterior (header.php) arma las opciones por idusuario y no lo incluye.
+	public static function menu_efectivo($es_admin, $puede_cambiar, $pref, $global, $es_developer=false)
 	{
+		if ($es_developer) return 1;
 		if ($es_admin) return $global;
 		if ($pref===0) return 0;
 		if ($pref===1 && $puede_cambiar) return 1;
@@ -497,7 +499,7 @@ Class Accesos
 				|| (in_array($ctx['categoria'], self::CATEGORIAS_CAMBIAR_MENU) && in_array('cambiar_menu', $ctx['claves']));
 			$ctx['pref']=$reg['pref']===null ? null : (int)$reg['pref'];
 			$ctx['global']=(int)$reg['global']==1 ? 1 : 0;
-			$ctx['usar_nuevo']=self::menu_efectivo($ctx['es_admin'], $ctx['puede_cambiar'], $ctx['pref'], $ctx['global'])==1;
+			$ctx['usar_nuevo']=self::menu_efectivo($ctx['es_admin'], $ctx['puede_cambiar'], $ctx['pref'], $ctx['global'], $ctx['es_developer'])==1;
 		}
 
 		$this->contexto[$idusuario]=$ctx;

@@ -72,7 +72,7 @@ switch ($_GET["op"])
 					$es_admin=Accesos::es_nivel_admin($reg->categoria_clave);
 					$puede=$es_admin || (in_array($reg->categoria_clave, Accesos::CATEGORIAS_CAMBIAR_MENU) && $reg->tiene_cambiar_menu==1);
 					$pref=$reg->pref_menu===null ? null : (int)$reg->pref_menu;
-					$efectivo=Accesos::menu_efectivo($es_admin, $puede, $pref, $menu_global);
+					$efectivo=Accesos::menu_efectivo($es_admin, $puede, $pref, $menu_global, $reg->categoria_clave==Accesos::CATEGORIA_DEVELOPER);
 					//"(propio)" cuando ve un menú distinto al de todos por una elección personal
 					$menu=($efectivo==1 ? 'Nuevo' : 'Anterior').($efectivo!=$menu_global ? ' <small style="color: #999;">(propio)</small>' : '');
 					$nivel=Accesos::nivel_accesos($reg->num_operativas, $total_operativas, $reg->num_accesos, $total_vistas);

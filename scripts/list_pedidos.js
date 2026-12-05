@@ -2874,6 +2874,15 @@ function abrir_docs(idpg_pedidos) {
 }
 
 
+//Avisa cuando el servidor rechaza un documento (tipo no permitido, sesión terminada...). También en diseno.js.
+function aviso_error_subida(x) {
+	var r = x && x.responseJSON ? x.responseJSON : null;
+	if (!r && x && x.responseText) {
+		try { r = JSON.parse(x.responseText); } catch (e) { r = null; }
+	}
+	bootbox.alert($("<div>").text(r && r.message ? r.message : "No se pudo subir el documento. Intente de nuevo.").html());
+}
+
 function cargar_doc() {
 	var idpedido = $("#idpedido_doc").val();
 	var tipo_doc = $("#tipo_doc").val();
@@ -2894,6 +2903,10 @@ function cargar_doc() {
 
 	$.post("ajax/diseno.php?op=consul_nom_arch", { idpedido: idpedido, ar_comprob: ar_comprob }, function (data, status) {
 		data = JSON.parse(data);
+		if (data.error) {
+			aviso_error_subida({ responseJSON: data });
+			return;
+		}
 
 		//alert(data);
 		var num_doc = data.num_doc;
@@ -2914,9 +2927,14 @@ function cargar_doc() {
 					beforesend: function () {
 
 					},
+					error: aviso_error_subida,
 					success: function (data, status) {
 
 						data = JSON.parse(data);
+						if (!data || data.error) {
+							aviso_error_subida({ responseJSON: data });
+							return;
+						}
 
 						var iddocumentos = data.iddocumentos;
 
@@ -2958,7 +2976,7 @@ function cargar_doc() {
 			bootbox.alert("El archivo ya existe, verifique el nombre o seleccione un archivo diferente");
 		}
 
-	});
+	}).fail(aviso_error_subida);
 
 
 

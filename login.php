@@ -37,9 +37,12 @@
   </head>
 
   <style type="text/css">
-    
-
-
+    /* bootbox usa el JS de Bootstrap 3 (public/js, clase "in") y esta página carga el CSS de Bootstrap 4 (clase "show"):
+       sin estas reglas los avisos (contraseña incorrecta, bloqueo, mantenimiento, inactividad) quedan invisibles
+       y tapan la página hasta presionar Escape */
+    .modal.fade.in { opacity: 1; }
+    .modal.fade.in .modal-dialog { transform: none; }
+    .modal-backdrop.fade.in { opacity: .5; }
   </style>
 
   <body class="login" style="overflow: hidden;">

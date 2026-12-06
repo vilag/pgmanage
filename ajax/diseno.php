@@ -3713,9 +3713,9 @@ switch ($_GET["op"]) {
 
 	case 'consul_lugar':
 
-
-		$idusuario = $_POST['idusuario'];
-
+		//Antes respondía sin sesión la fila completa del usuario que pidiera el navegador, contraseña incluida.
+		//Ahora exige sesión y responde solo el lugar del usuario de la sesión (las pantallas siempre mandaban el suyo).
+		$idusuario = subida_exigir_sesion();
 
 		$rspta = $diseno->consul_lugar($idusuario);
 		echo json_encode($rspta);

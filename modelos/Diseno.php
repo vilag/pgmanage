@@ -1630,7 +1630,9 @@ class Diseno
 
 	public function consul_lugar($idusuario)
 	{
-		$sql = "SELECT * FROM usuario WHERE idusuario='$idusuario'";
+		//Solo el lugar: el resultado se manda al navegador (antes era toda la fila, contraseña incluida)
+		$idusuario = (int)$idusuario;
+		$sql = "SELECT lugar FROM usuario WHERE idusuario='$idusuario'";
 		return ejecutarConsultaSimpleFila($sql);
 
 	}

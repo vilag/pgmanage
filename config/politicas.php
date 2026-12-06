@@ -156,7 +156,10 @@ if (!function_exists('politicas_aplicar'))
 				//Sin encabezados de caché: el script decide los suyos
 				session_cache_limiter('');
 				$abierta_aqui=@session_start();
-				session_cache_limiter($limitador);
+				//Con la sesión abierta PHP no deja cambiarlo (avisa y el aviso rompe el JSON): se restaura al cerrarla
+				if (!$abierta_aqui) {
+					session_cache_limiter($limitador);
+				}
 			}
 			$idusuario=(session_status()==PHP_SESSION_ACTIVE && isset($_SESSION['idusuario'])) ? (int)$_SESSION['idusuario'] : 0;
 
@@ -184,6 +187,8 @@ if (!function_exists('politicas_aplicar'))
 
 			if ($abierta_aqui) {
 				session_write_close();
+				//Si el script abre su sesión después, manda sus encabezados de caché de siempre
+				session_cache_limiter($limitador);
 			}
 		} catch (Throwable $e) {
 			//Nunca interrumpe al sistema

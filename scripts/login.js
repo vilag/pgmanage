@@ -45,7 +45,8 @@ function login()
             }
 
            // alert(data);
-           var idusuario = data.idusuario;
+           //Contraseña incorrecta: el servidor responde null y abajo se avisa (antes esta línea fallaba y no se avisaba)
+           var idusuario = data ? data.idusuario : null;
            //alert(idusuario);
 
 

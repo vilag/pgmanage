@@ -13,7 +13,8 @@ if (!isset($_SESSION['idusuario']))
 }
 
 $idusuario_sesion=$_SESSION['idusuario'];
-$es_admin_accesos=in_array('admin_accesos', $accesos->claves_usuario($idusuario_sesion));
+//Solo developers: Accesos::contexto_menu quita 'admin_accesos' a los demás
+$es_admin_accesos=in_array(Accesos::VISTA_ACCESOS, $accesos->claves_usuario($idusuario_sesion));
 
 switch ($_GET["op"])
 	{
@@ -196,9 +197,9 @@ switch ($_GET["op"])
 			echo json_encode(array('ok'=>$rspta ? true : false));
 		break;
 
-		//Solo lectura; únicamente para el administrador del sistema
+		//Solo lectura; únicamente para developers (la vista de accesos ya no es del administrador del sistema)
 		case 'bitacora':
-			if (!$accesos->es_admin_sistema($idusuario_sesion)) { http_response_code(403); exit(); }
+			if (!$accesos->es_developer($idusuario_sesion)) { http_response_code(403); exit(); }
 
 			$rspta=$accesos->listar_bitacora();
 

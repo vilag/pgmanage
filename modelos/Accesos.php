@@ -15,6 +15,9 @@ Class Accesos
 	const CATEGORIAS_CAMBIAR_MENU=array('direccion','administrativo');
 	//Vistas que solo el administrador del sistema puede otorgar o quitar
 	const VISTAS_SOLO_ADMIN=array('admin_accesos','cambiar_menu');
+	//Vista de accesos (accesos.php): solo developers. El administrador del sistema ya no la tiene; en su lugar ve
+	//usuarios_claves.php (solo consulta). Se quita en contexto_menu, así el menú, la página y ajax/accesos.php la respetan.
+	const VISTA_ACCESOS='admin_accesos';
 
 	//Implementamos nuestro constructor
 	public function __construct()
@@ -242,6 +245,8 @@ Class Accesos
 				$motivo='';
 				if ($destino_admin) {
 					$motivo='Tiene nivel de administrador (administrador del sistema o developer): siempre tiene acceso total';
+				} elseif ($reg->clave==self::VISTA_ACCESOS) {
+					$motivo='Solo los developers tienen acceso a la vista de accesos';
 				} elseif (!$editor_admin && in_array($reg->clave, self::VISTAS_SOLO_ADMIN)) {
 					$motivo='Solo el administrador del sistema puede asignar este acceso';
 				} elseif (!$editor_admin && !in_array($reg->clave, $claves_editor)) {
@@ -294,6 +299,8 @@ Class Accesos
 			if (!in_array($categoria_destino, self::CATEGORIAS_CAMBIAR_MENU)) {
 				$ids=array_diff($ids, array($this->id_por_clave('cambiar_menu')));
 			}
+			//La vista de accesos es solo de developers (ver VISTA_ACCESOS); se limpia aunque el usuario la tuviera de antes
+			$ids=array_diff($ids, array($this->id_por_clave(self::VISTA_ACCESOS)));
 		}
 
 		$resultado['ids']=array_values(array_unique($ids));
@@ -398,6 +405,18 @@ Class Accesos
 		$stmt->close();
 	}
 
+	//Usuario y contraseña de todos los usuarios, para la vista de solo consulta usuarios_claves.php (nivel administrador)
+	public function listar_claves_usuarios()
+	{
+		$sql="SELECT u.idusuario, u.nombre, u.apellido_p, u.apellido_m, u.puesto, u.login, u.clave, u.lugar, u.estatus,
+				IFNULL(c.clave,'') AS categoria_clave, IFNULL(c.nombre,'Sin clasificar') AS categoria
+			FROM usuario u
+			LEFT JOIN usuario_categoria uc ON uc.idusuario=u.idusuario
+			LEFT JOIN categoria_usuario c ON c.idcategoria_usuario=uc.idcategoria_usuario
+			ORDER BY u.estatus DESC, IFNULL(c.orden,9999), u.nombre, u.apellido_p";
+		return ejecutarConsulta($sql);
+	}
+
 	public function listar_bitacora()
 	{
 		$sql="SELECT b.*, CONCAT_WS(' ', e.nombre, e.apellido_p) AS editor, e.login AS editor_login,
@@ -495,6 +514,10 @@ Class Accesos
 			//El administrador del sistema siempre tiene todas las vistas (ver claves_usuario)
 			$lista=$ctx['es_admin'] ? $reg['todas'] : $reg['claves'];
 			$ctx['claves']=$lista ? explode(',', $lista) : array();
+			//La vista de accesos solo la tienen los developers (también se quita a quien la tuviera asignada de antes)
+			if (!$ctx['es_developer']) {
+				$ctx['claves']=array_values(array_diff($ctx['claves'], array(self::VISTA_ACCESOS)));
+			}
 			$ctx['puede_cambiar']=$ctx['es_admin']
 				|| (in_array($ctx['categoria'], self::CATEGORIAS_CAMBIAR_MENU) && in_array('cambiar_menu', $ctx['claves']));
 			$ctx['pref']=$reg['pref']===null ? null : (int)$reg['pref'];

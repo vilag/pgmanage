@@ -24,12 +24,13 @@ require 'header_selector.php';
                 <div class="x_panel">
 
 <?php
+//Solo developers (Accesos::VISTA_ACCESOS). El administrador del sistema consulta usuarios en usuarios_claves.php
 if (tiene_acceso('admin_accesos'))
 {
 ?>
                   <div class="x_title">
                     <h2><i class="fa fa-key"></i> Accesos de usuarios</h2>
-                    <?php if (accesos_menu()->es_admin_sistema($_SESSION['idusuario'])) { ?>
+                    <?php if (accesos_menu()->es_developer($_SESSION['idusuario'])) { ?>
                       <button type="button" class="btn btn-secondary btn-sm pull-right" onclick="ver_bitacora();" id="btn_bitacora"><i class="fa fa-history"></i> Bitácora de cambios</button>
                     <?php } ?>
                     <div class="clearfix"></div>

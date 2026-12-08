@@ -129,7 +129,8 @@
               <h2 id="usuario"><?php echo $_SESSION['nombre']; ?></h2>
               <h2 id="idusuario" style="display: none;"><?php echo $_SESSION['idusuario']; ?></h2>
               <h2 id="lugar_user" style="display: none;"><?php echo $_SESSION['lugar']; ?></h2>
-              <h2 id="idarea" style="display: none;"><?php echo $_SESSION['idarea']; ?></h2>
+              <h2 id="idarea" style="display: none;"><?php //El login no guarda idarea (solo area): sin isset salía un aviso de PHP en cada página
+                echo isset($_SESSION['idarea']) ? $_SESSION['idarea'] : ''; ?></h2>
               <h2 id="area_p" style="display: none;"><?php echo $_SESSION['area']; ?></h2>
 
             </div>
@@ -257,6 +258,12 @@
                   <li><a href="reportes.php"><i class="fa fa-plus-square-o"></i> Reportes</a></li>
                 <?php } ?>
 
+                <?php //Nivel administrador (administrador del sistema y developer): consulta de usuarios y contraseñas ?>
+                <?php if (!empty($ctx_menu['es_admin'])) { ?>
+                  <li><a href="usuarios_claves.php"><i class="fa fa-users"></i> Usuarios y contraseñas</a></li>
+                <?php } ?>
+
+                <?php //Accesos: solo developers (Accesos::VISTA_ACCESOS) ?>
                 <?php if (tiene_acceso('admin_accesos')) { ?>
                   <li><a href="accesos.php"><i class="fa fa-key"></i> Accesos</a></li>
                 <?php } ?>

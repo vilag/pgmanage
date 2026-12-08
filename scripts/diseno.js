@@ -4913,10 +4913,19 @@ function listar_seguim_prod() {
 	//alert(num_orden);
 	//alert("entra");
 
-	$.post("ajax/diseno.php?op=listar_prod_fab", function (r) {
-		$("#tbl_prod_fab").html(r);
+	//Este script lo cargan sale_product.php, seguim_op.php y seguimiento_op.php, y no todas tienen estas tablas:
+	//solo se pide la tabla que la vista muestra. Sin #num_orden (sale_product, seguimiento_op) se mandaba id2=undefined
+	//y ajax/diseno.php fallaba con "Call to a member function fetch_object() on null".
+	if ($("#tbl_prod_fab").length) {
+		$.post("ajax/diseno.php?op=listar_prod_fab", function (r) {
+			$("#tbl_prod_fab").html(r);
 
-	});
+		});
+	}
+
+	if (!$("#tbl_seguim_prod").length || !$("#num_orden").length) {
+		return;
+	}
 
 	var num_orden = $("#num_orden").val();
 	var valor_filtro = 3;

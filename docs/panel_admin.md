@@ -88,6 +88,18 @@ DELETE FROM seguridad_intento WHERE tipo = 'login' AND exito = 0;   -- login
 
 **El código nunca coincide.** Revise que la hora del teléfono sea automática y que el servidor tenga la hora correcta.
 
+**El menú nuevo falla y no se puede abrir el panel para regresar al anterior.** El menú de todos solo se cambia en la
+pestaña *Menú* (la barra flotante y `?menu=anterior` ya no lo cambian para todos; `?menu=anterior` regresa al menú
+anterior solo a quien lo abre, si no es administrador ni developer). Desde phpMyAdmin:
+
+```sql
+UPDATE configuracion_sistema SET valor = '0' WHERE clave = 'menu_nuevo_global';
+```
+
+Cada usuario lo ve al vencer su menú guardado en la sesión (máximo 1 minuto). A diferencia del botón del panel, esta
+consulta no borra las elecciones personales: quien eligió el menú nuevo solo para sí mismo lo conserva y puede regresar
+con `?menu=anterior`. Para regresar a todos sin excepción, agregue `DELETE FROM usuario_menu_pref;`
+
 **Se activó el mantenimiento y nadie puede desactivarlo** (sin developers con acceso al panel):
 
 ```sql

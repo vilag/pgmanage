@@ -26,11 +26,11 @@ Lo que el usuario escribe, el SQL, los parámetros (solo `op`) ni las respuestas
 
 1. Ejecutar en la base de QA `sql/2026_10_30_flujos.sql` y `sql/2026_10_31_flujos_consolidacion.sql`.
 2. Crear el usuario developer: editar la contraseña en `sql/2026_10_30_usuario_developer.sql` (mínimo 12 caracteres; **no guardar el archivo con la contraseña**, el repositorio es público) y ejecutarlo. Crea el login `developer` (ID 9000) como copia del administrador del sistema (ID 1) con categoría Developer. El developer siempre ve el menú nuevo.
-3. Copiar `config/entorno_dev.ejemplo.php` como `config/entorno_dev.php` y poner en `carpeta_datos` una carpeta **fuera de la carpeta pública** (en Hostinger, junto a `public_html`; en Docker, `/tmp/pgmanage_flujos`).
-4. Entrar como developer → **Flujos del sistema** → **Ajustes de developer** → marcar **Capturar flujos** → **Guardar ajustes**.
+3. Copiar `config/entorno_dev.ejemplo.php` como `config/entorno_dev.php` y poner en `carpeta_datos` una carpeta **fuera de la carpeta pública** (en Hostinger, junto a `public_html`; en Docker, `/tmp/pgmanage_flujos`). Es la ruta **dentro del servidor**, no la dirección web del Administrador de archivos: en Hostinger empieza con `/home/<usuario>/` (por ejemplo `/home/u123456789/domains/<dominio>/pgmanage_flujos`).
+4. Entrar como developer → **Panel de administración** (`panel_admin.php`) → pestaña **Flujos** → marcar **Capturar flujos** → **Guardar**. Al guardar se crea la carpeta de datos.
 5. Dejar que los usuarios trabajen. Al abrir el módulo se consolida lo pendiente.
 
-Para capturas de pantalla: activar **Mostrarme el botón Capturar pantalla**. Aparece abajo a la izquierda en cada vista; la primera vez el navegador pide permiso para compartir la pestaña. Mientras el permiso siga activo, cada ventana que se abra se captura sola una vez.
+Para capturas de pantalla: en la misma pestaña **Flujos** del panel, activar **Mostrar el botón Capturar pantalla a los developers**. Aparece abajo a la izquierda en cada vista; la primera vez el navegador pide permiso para compartir la pestaña. Mientras el permiso siga activo, cada ventana que se abra se captura sola una vez.
 
 ## Consolidación nocturna (Cron Job)
 
@@ -40,7 +40,7 @@ Para capturas de pantalla: activar **Mostrarme el botón Capturar pantalla**. Ap
 - Usa una sola conexión a la base para toda la consolidación (tope de 5 minutos).
 - No se puede abrir por internet: termina si no corre en línea de comandos (y `.htaccess` bloquea `/cli`).
 - El resultado se ve en el módulo, en **Consolidación nocturna** y en la pestaña **Consolidaciones**; si deja de correr más de 2 días, el módulo avisa.
-- Se apaga desmarcando **Consolidar y limpiar automáticamente** en **Ajustes de developer**.
+- Se apaga desmarcando **Consolidar y limpiar automáticamente** en el **Panel de administración**, pestaña **Flujos**.
 
 **Hostinger** (hPanel → Avanzado → Cron Jobs → PHP), cada hora (`0 * * * *`):
 

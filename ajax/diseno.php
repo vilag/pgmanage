@@ -4096,6 +4096,8 @@ switch ($_GET["op"]) {
 		$id2 = $_GET['id2'];
 
 		$rspta = $diseno->listar_seguim_prod($id, $id2);
+		//Con un filtro que la consulta no conoce no hay resultado: se responde la tabla vacía en lugar de fallar
+		$sin_resultado = !$rspta;
 
 
 
@@ -4117,7 +4119,7 @@ switch ($_GET["op"]) {
 	                            <tbody>';
 
 		//$total=0;
-		while ($reg = $rspta->fetch_object()) {
+		while (!$sin_resultado && ($reg = $rspta->fetch_object())) {
 
 			if ($reg->observaciones == "") {
 				$vis = "hidden";

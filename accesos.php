@@ -47,7 +47,7 @@ if (tiene_acceso('admin_accesos'))
                     </div>
                     <p style="color: #73879C;">
                       Los accesos marcados aquí controlan el <b>menú nuevo</b>. El menú anterior (header.php) funciona por ID de usuario.
-                      El administrador del sistema cambia el menú de todos con el botón inferior derecho; quien tenga el permiso
+                      El menú de todos lo cambia un developer en el Panel de administración (pestaña Menú); quien tenga el permiso
                       "Cambiar menú" (Dirección o Administrativo) puede probar el otro menú solo para sí mismo.
                     </p>
 

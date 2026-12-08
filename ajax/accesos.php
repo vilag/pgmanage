@@ -25,9 +25,11 @@ switch ($_GET["op"])
 			//Quien cambia el menú lo ve al recargar, sin esperar a que caduque su menú guardado (header_selector.php)
 			unset($_SESSION['ctx_menu']);
 
+			//El menú de TODOS ya no se cambia por aquí: solo un developer, desde el Panel de administración
+			//(ajax/panel_admin.php, con contraseña + código de verificación y bitácora). El nivel administrador no tiene
+			//elección personal (siempre ve el menú de todos), así que para él esta operación no hace nada.
 			if ($accesos->es_admin_sistema($idusuario_sesion)) {
-				$rspta=$accesos->cambiar_menu_global($idusuario_sesion, $menu_nuevo);
-				echo json_encode(array('ok'=>$rspta ? true : false, 'menu_nuevo'=>$menu_nuevo, 'global'=>true));
+				echo json_encode(array('ok'=>false, 'message'=>'El menú de todos los usuarios se cambia en el Panel de administración (solo developers).'));
 				exit();
 			}
 

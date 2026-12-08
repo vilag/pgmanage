@@ -506,7 +506,8 @@ Class Accesos
 		return $ctx;
 	}
 
-	//Cambia el menú de TODOS los usuarios (solo el administrador del sistema). Borra las elecciones
+	//Cambia el menú de TODOS los usuarios. Solo lo llama el Panel de administración (modelos/PanelAdmin.php), que
+	//exige developer con contraseña + código de verificación. Borra las elecciones
 	//personales para que nadie se quede en otro menú, y lo registra en la bitácora.
 	public function cambiar_menu_global($idusuario_editor, $menu_nuevo)
 	{

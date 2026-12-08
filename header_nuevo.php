@@ -260,7 +260,7 @@
 
                 <?php //Nivel administrador (administrador del sistema y developer): consulta de usuarios y contraseñas ?>
                 <?php if (!empty($ctx_menu['es_admin'])) { ?>
-                  <li><a href="usuarios_claves.php"><i class="fa fa-users"></i> Usuarios y contraseñas</a></li>
+                  <li><a href="usuarios_claves.php"><i class="fa fa-users"></i> Usuarios</a></li>
                 <?php } ?>
 
                 <?php //Accesos: solo developers (Accesos::VISTA_ACCESOS) ?>

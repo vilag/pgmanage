@@ -113,7 +113,7 @@ if (!empty($ctx_menu['es_developer']) || !empty($ajustes_chat['soporte_activo'])
 $enlaces_admin=array();
 if ($es_admin_menu) {
   if (!$usar_menu_nuevo) {
-    $enlaces_admin[]='<a href="usuarios_claves.php"><i class="fa fa-users"></i> Usuarios y contraseñas</a>';
+    $enlaces_admin[]='<a href="usuarios_claves.php"><i class="fa fa-users"></i> Usuarios</a>';
   }
   if (!empty($ctx_menu['es_developer'])) {
     $enlaces_admin[]='<a href="flujos.php"><i class="fa fa-sitemap"></i> Flujos</a>';

@@ -1,7 +1,7 @@
 <?php
 //Usuarios y contraseñas: tabla de SOLO CONSULTA para el nivel administrador (administrador del sistema y developer).
 //Reemplaza a la vista de accesos (accesos.php) en el perfil de administrador; esa vista ahora es solo de developers.
-//No tiene ninguna operación de edición. Las contraseñas de los developers solo las ve otro developer.
+//No tiene ninguna operación de edición. Los usuarios developer no aparecen (Accesos::listar_claves_usuarios).
 //Activamos el almacenamiento en el buffer
 ob_start();
 session_start();
@@ -29,7 +29,6 @@ require 'header_selector.php';
 <?php
 if (accesos_menu()->es_admin_sistema($_SESSION['idusuario']))
 {
-  $viendo_developer=accesos_menu()->es_developer($_SESSION['idusuario']);
   $rspta=accesos_menu()->listar_claves_usuarios();
 ?>
                   <div class="x_title">
@@ -76,10 +75,7 @@ if (accesos_menu()->es_admin_sistema($_SESSION['idusuario']))
       $filas++;
       $activo=(string)$reg->estatus=='1';
       $nombre=trim(implode(' ', array_filter(array($reg->nombre, $reg->apellido_p, $reg->apellido_m), 'strlen')));
-      //Un administrador no ve la contraseña de un developer (está por encima de él)
-      $oculta=$reg->categoria_clave==Accesos::CATEGORIA_DEVELOPER && !$viendo_developer;
-      $clave=$oculta ? '<span style="color: #999;"><i class="fa fa-lock"></i> Solo visible para developers</span>'
-        : '<code style="color: #2A3F54; background: none;">'.htmlspecialchars((string)$reg->clave).'</code>';
+      $clave='<code style="color: #2A3F54; background: none;">'.htmlspecialchars((string)$reg->clave).'</code>';
       $buscar=mb_strtolower($nombre.' '.$reg->puesto.' '.$reg->login.' '.$reg->categoria.' '.$reg->lugar, 'UTF-8');
 
       echo '<tr data-estatus="'.($activo ? 1 : 0).'" data-buscar="'.htmlspecialchars($buscar).'">

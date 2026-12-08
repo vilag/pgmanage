@@ -405,14 +405,17 @@ Class Accesos
 		$stmt->close();
 	}
 
-	//Usuario y contraseña de todos los usuarios, para la vista de solo consulta usuarios_claves.php (nivel administrador)
+	//Usuario y contraseña de todos los usuarios, para la vista de solo consulta usuarios_claves.php (nivel administrador).
+	//Los developers no aparecen (están por encima del administrador).
 	public function listar_claves_usuarios()
 	{
+		$developer=self::CATEGORIA_DEVELOPER;
 		$sql="SELECT u.idusuario, u.nombre, u.apellido_p, u.apellido_m, u.puesto, u.login, u.clave, u.lugar, u.estatus,
 				IFNULL(c.clave,'') AS categoria_clave, IFNULL(c.nombre,'Sin clasificar') AS categoria
 			FROM usuario u
 			LEFT JOIN usuario_categoria uc ON uc.idusuario=u.idusuario
 			LEFT JOIN categoria_usuario c ON c.idcategoria_usuario=uc.idcategoria_usuario
+			WHERE IFNULL(c.clave,'')<>'$developer'
 			ORDER BY u.estatus DESC, IFNULL(c.orden,9999), u.nombre, u.apellido_p";
 		return ejecutarConsulta($sql);
 	}

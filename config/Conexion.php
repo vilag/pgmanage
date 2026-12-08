@@ -1,5 +1,7 @@
 <?php 
 require_once "global.php";
+//Hora local de México para PHP (date(), strtotime()...) y, más abajo, para MySQL (NOW(), CURDATE()...)
+require_once __DIR__."/zona_horaria.php";
 //Captura de flujos del módulo de developers: sin config/entorno_dev.php no hace nada
 require_once __DIR__."/flujos_captura.php";
 
@@ -15,6 +17,9 @@ if (mysqli_connect_errno())
 	echo json_encode(['error' => true, 'message' => 'Falló conexión a la base de datos: '.mysqli_connect_error()]);
 	exit();
 }
+
+//NOW(), CURDATE() y FROM_UNIXTIME() en hora local, no en la del servidor (UTC en Hostinger)
+mysqli_query($conexion, "SET time_zone='".zona_horaria_mysql()."'");
 
 if (!function_exists('ejecutarConsulta'))
 {

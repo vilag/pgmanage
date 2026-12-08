@@ -308,7 +308,14 @@ Class QaRefresco
 		$texto=$lineas ? $m->real_escape_string(implode("\n", $lineas)."\n") : '';
 		$this->consulta_destino("UPDATE qa_refresco SET estado='".$m->real_escape_string($estado)."', fase='".$m->real_escape_string($fase)."',
 			progreso='".(int)$progreso."', datos='$datos_json', bitacora=CONCAT(IFNULL(bitacora,''), '$texto'),
-			fecha_actualizacion=NOW()".($fin ? ", fecha_fin=NOW()" : "")." WHERE idqa_refresco='".(int)$id."'");
+			fecha_actualizacion=".self::ahora().($fin ? ", fecha_fin=".self::ahora() : "")." WHERE idqa_refresco='".(int)$id."'");
+	}
+
+	//Hora local de PHP (config/zona_horaria.php) en lugar de NOW(): las conexiones de este modelo se quedan con la zona
+	//horaria del servidor para que las columnas TIMESTAMP se copien de producción a QA sin moverse
+	private static function ahora()
+	{
+		return "'".date('Y-m-d H:i:s')."'";
 	}
 
 	private static function linea($texto)
@@ -391,7 +398,7 @@ Class QaRefresco
 		$m=$this->destino();
 		$o=$c['origen'];
 		$this->consulta_destino("INSERT INTO qa_refresco (tipo, estado, fase, progreso, idusuario, ip, fecha_inicio, fecha_actualizacion, origen, destino, archivo_respaldo, datos, bitacora)
-			VALUES ('refresco', 'en_curso', 'respaldo', 0, '".(int)$idusuario."', '".$m->real_escape_string(substr($ip, 0, 45))."', NOW(), NOW(),
+			VALUES ('refresco', 'en_curso', 'respaldo', 0, '".(int)$idusuario."', '".$m->real_escape_string(substr($ip, 0, 45))."', ".self::ahora().", ".self::ahora().",
 			'".$m->real_escape_string($o['host'].' / '.$o['base'])."', '".$m->real_escape_string($c['destino_base'])."',
 			'".$m->real_escape_string($archivo)."', '".$m->real_escape_string(json_encode($datos))."',
 			'".$m->real_escape_string(self::linea('Refresco iniciado. Respaldo de QA en '.$archivo.'. Cuentas developer conservadas: '.implode(', ', $developers).'.')."\n")."')");
@@ -441,7 +448,7 @@ Class QaRefresco
 		$datos=array('fase'=>'restaurar', 'archivo'=>$ruta, 'posicion'=>0, 'sentencias'=>0, 'tamano'=>$tamano, 'advertencias'=>0, 'tablas_respaldo'=>$tablas);
 		$m=$this->destino();
 		$this->consulta_destino("INSERT INTO qa_refresco (tipo, estado, fase, progreso, idusuario, ip, fecha_inicio, fecha_actualizacion, origen, destino, archivo_respaldo, datos, bitacora)
-			VALUES ('restauracion', 'en_curso', 'restaurar', 0, '".(int)$idusuario."', '".$m->real_escape_string(substr($ip, 0, 45))."', NOW(), NOW(),
+			VALUES ('restauracion', 'en_curso', 'restaurar', 0, '".(int)$idusuario."', '".$m->real_escape_string(substr($ip, 0, 45))."', ".self::ahora().", ".self::ahora().",
 			'".$m->real_escape_string(basename($ruta))."', '".$m->real_escape_string($c['destino_base'])."', '".$m->real_escape_string($ruta)."',
 			'".$m->real_escape_string(json_encode($datos))."', '".$m->real_escape_string(self::linea('Restauración iniciada desde '.basename($ruta).'.')."\n")."')");
 		return (int)$m->insert_id;

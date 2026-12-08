@@ -29,9 +29,10 @@ Class PanelAdmin
 
 	}
 
+	//Hora de Guadalajara (config/zona_horaria.php, la misma que NOW() de la sesión de MySQL)
 	public static function ahora()
 	{
-		$fecha=new DateTime('now', new DateTimeZone('America/Mexico_City'));
+		$fecha=new DateTime('now', new DateTimeZone(zona_horaria_local()));
 		return $fecha->format('Y-m-d H:i:s');
 	}
 

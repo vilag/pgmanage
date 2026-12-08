@@ -67,6 +67,18 @@ temporal, sin abrir conexiones extra. Al guardar desde el panel la caché se ren
   ni hacer acciones se cierra y el login avisa por qué. La revisión periódica del chat de soporte **no** cuenta como
   actividad.
 
+## Hora local
+
+El servidor de Hostinger y su MySQL están en UTC. `config/zona_horaria.php` (incluido por `config/Conexion.php` y
+`config/flujos_captura.php`) fija la hora del centro de México (Guadalajara, UTC-6 todo el año) para PHP (`date()`,
+`strtotime()`) y `config/Conexion.php` la fija en la sesión de MySQL (`NOW()`, `CURDATE()`, `FROM_UNIXTIME()`). Así
+coinciden con las fechas que manda el navegador. Si el PHP trae una base de zonas horarias anterior a 2022 (todavía con
+horario de verano), usa UTC-6 fijo.
+
+Al instalar el cambio se ejecuta una vez `sql/2026_12_08_hora_local.sql`: recalcula el último uso de los flujos y mueve
+los intentos de login de las últimas 6 horas, que quedaron guardados en UTC. Lo demás que se guardó antes con la hora
+del servidor (movimientos del historial, bitácoras) se queda como está: 6 horas adelantado.
+
 ## Problemas comunes
 
 **Un developer perdió o cambió de teléfono.** Borre su registro y vuelva a inscribirse con el código de instalación:
@@ -127,6 +139,7 @@ los secretos copiados.
 | `config/politicas.php` | Aplica mantenimiento e inactividad en todo el sistema |
 | `config/entorno_admin.ejemplo.php` | Plantilla de `config/entorno_admin.php` |
 | `sql/2026_12_04_panel_admin.sql` | Tablas y valores iniciales |
+| `config/zona_horaria.php`, `sql/2026_12_08_hora_local.sql` | Hora local de México en PHP y MySQL; corrección única de lo guardado en UTC |
 
 Para agregar un ajuste nuevo: definirlo en `ajustes_definiciones()` (`config/ajustes_sistema.php`) con su sección, y
 aparece solo en la pestaña correspondiente con su validación. Agregue también su `INSERT IGNORE` al script SQL.

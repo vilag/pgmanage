@@ -10,6 +10,10 @@
 //   que escribe el usuario, ni parámetros, ni respuestas.
 // - Cualquier fallo se ignora: la captura nunca interrumpe una vista ni una petición AJAX.
 
+//Hora local de México: los archivos de eventos se nombran con el día de Guadalajara, igual en todas las entradas
+//(vistas, AJAX, ajax/flujos_evento.php y cli/flujos_nocturno.php)
+require_once __DIR__."/zona_horaria.php";
+
 if (!function_exists('flujo_iniciar'))
 {
 	//Vistas y peticiones que nunca se capturan: el propio módulo y el refresco de QA
@@ -327,20 +331,10 @@ if (!function_exists('flujo_iniciar'))
 	// ---------------------------------------------------------------- compartido con la consolidación
 	//(modelos/Flujos.php y cli/flujos_nocturno.php); la captura no los usa
 
-	//Fecha y hora de Guadalajara (hora del centro de México: UTC-6 todo el año, sin horario de verano desde 2022), sin
-	//importar la zona horaria del servidor. Si la base de zonas horarias de PHP es anterior a ese cambio (el PHP 7.4 de
-	//Docker trae la de 2022), todavía aplicaría horario de verano: entonces se usa UTC-6 fijo.
+	//Fecha y hora de Guadalajara, sin importar la zona horaria del servidor (ver config/zona_horaria.php)
 	function flujo_ahora()
 	{
-		static $zona=null;
-		if ($zona===null) {
-			$zona=new DateTimeZone('America/Mexico_City');
-			$julio=new DateTime(date('Y').'-07-01 12:00:00', $zona);
-			if ($julio->getOffset()!=-21600) {
-				$zona=new DateTimeZone('-06:00');
-			}
-		}
-		return new DateTime('now', $zona);
+		return new DateTime('now', new DateTimeZone(zona_horaria_local()));
 	}
 
 	//Consolidación que no se pudo anotar en la base (tabla dev_flujo_consolidacion): queda en un archivo de la carpeta de

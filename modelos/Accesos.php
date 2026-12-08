@@ -405,12 +405,13 @@ Class Accesos
 		$stmt->close();
 	}
 
-	//Usuario y contraseña de todos los usuarios, para la vista de solo consulta usuarios_claves.php (nivel administrador).
+	//Usuarios para la vista de solo consulta usuarios_claves.php (nivel administrador). SIN la contraseña: cada una se
+	//pide aparte con ver_clave_usuario, que vuelve a pedir la contraseña del administrador.
 	//Los developers no aparecen (están por encima del administrador).
-	public function listar_claves_usuarios()
+	public function listar_usuarios_consulta()
 	{
 		$developer=self::CATEGORIA_DEVELOPER;
-		$sql="SELECT u.idusuario, u.nombre, u.apellido_p, u.apellido_m, u.puesto, u.login, u.clave, u.lugar, u.estatus,
+		$sql="SELECT u.idusuario, u.nombre, u.apellido_p, u.apellido_m, u.puesto, u.login, u.lugar, u.estatus,
 				IFNULL(c.clave,'') AS categoria_clave, IFNULL(c.nombre,'Sin clasificar') AS categoria
 			FROM usuario u
 			LEFT JOIN usuario_categoria uc ON uc.idusuario=u.idusuario
@@ -418,6 +419,180 @@ Class Accesos
 			WHERE IFNULL(c.clave,'')<>'$developer'
 			ORDER BY u.estatus DESC, IFNULL(c.orden,9999), u.nombre, u.apellido_p";
 		return ejecutarConsulta($sql);
+	}
+
+	//Fallos de contraseña permitidos al consultar contraseñas en usuarios_claves.php, y ventana en minutos
+	const VER_CLAVE_INTENTOS=5;
+	const VER_CLAVE_MINUTOS=15;
+
+	//Contraseña de un usuario para usuarios_claves.php (ajax/usuarios_claves.php). Cada consulta exige otra vez la
+	//contraseña del administrador que la pide, con límite de intentos fallidos (tabla seguridad_intento), y queda en la
+	//bitácora de accesos. Nunca devuelve la de un developer.
+	//Devuelve array('ok'=>bool, 'message'=>'', 'clave'=>'').
+	public function ver_clave_usuario($idusuario_admin, $clave_admin, $idusuario)
+	{
+		global $conexion;
+		$idusuario_admin=(int)$idusuario_admin;
+		$idusuario=(int)$idusuario;
+
+		$error=$this->confirmar_admin($idusuario_admin, $clave_admin);
+		if ($error!='') {
+			return array('ok'=>false, 'message'=>$error);
+		}
+
+		$developer=self::CATEGORIA_DEVELOPER;
+		$stmt=$conexion->prepare("SELECT u.clave FROM usuario u
+			LEFT JOIN usuario_categoria uc ON uc.idusuario=u.idusuario
+			LEFT JOIN categoria_usuario c ON c.idcategoria_usuario=uc.idcategoria_usuario
+			WHERE u.idusuario=? AND IFNULL(c.clave,'')<>?");
+		if (!$stmt) {
+			return array('ok'=>false, 'message'=>'No se pudo consultar la contraseña.');
+		}
+		$stmt->bind_param('is', $idusuario, $developer);
+		$stmt->execute();
+		$stmt->bind_result($clave);
+		$existe=$stmt->fetch();
+		$stmt->close();
+		if (!$existe) {
+			return array('ok'=>false, 'message'=>'Usuario no encontrado.');
+		}
+
+		//Sin registro en la bitácora no se muestra
+		$texto='Consultó la contraseña (usuarios_claves.php)';
+		$ip=isset($_SERVER['REMOTE_ADDR']) ? substr($_SERVER['REMOTE_ADDR'], 0, 45) : '';
+		$stmt=$conexion->prepare("INSERT INTO bitacora_accesos (fecha, idusuario_editor, idusuario, agregados, ip) VALUES (NOW(), ?, ?, ?, ?)");
+		if (!$stmt) {
+			return array('ok'=>false, 'message'=>'No se pudo registrar la consulta.');
+		}
+		$stmt->bind_param('iiss', $idusuario_admin, $idusuario, $texto, $ip);
+		$registrado=$stmt->execute();
+		$stmt->close();
+		if (!$registrado) {
+			return array('ok'=>false, 'message'=>'No se pudo registrar la consulta.');
+		}
+
+		return array('ok'=>true, 'message'=>'', 'clave'=>(string)$clave);
+	}
+
+	//Confirmación de usuarios_claves.php (ver una contraseña o exportar): nivel administrador revisado en la base y su
+	//propia contraseña, con límite de intentos fallidos. Ver y exportar comparten el contador ('ver_clave').
+	//Devuelve '' si se confirmó, o el mensaje de error.
+	private function confirmar_admin($idusuario_admin, $clave_admin)
+	{
+		require_once __DIR__."/Seguridad.php";
+		$idusuario_admin=(int)$idusuario_admin;
+		if (!$this->es_admin_sistema($idusuario_admin)) {
+			return 'No tiene acceso a esta consulta.';
+		}
+		$seguridad=new Seguridad();
+		$espera=$seguridad->segundos_bloqueo('ver_clave', 'u'.$idusuario_admin, self::VER_CLAVE_INTENTOS, self::VER_CLAVE_MINUTOS);
+		if ($espera>0) {
+			return 'Demasiados intentos fallidos. Intente de nuevo en '.Seguridad::texto_espera($espera).'.';
+		}
+		$ok=$this->clave_correcta($idusuario_admin, $clave_admin);
+		$seguridad->registrar('ver_clave', 'u'.$idusuario_admin, $idusuario_admin, $ok);
+		return $ok ? '' : 'Contraseña incorrecta.';
+	}
+
+	//Exportación de usuarios_claves.php: los mismos usuarios de la tabla (sin developers) CON contraseña, para que el
+	//navegador arme el Excel. Exige la contraseña del administrador y queda en el historial (tabla exportacion_usuarios,
+	//sql/2026_12_08_exportacion_usuarios.sql); si no se puede registrar, no se entrega nada.
+	//Devuelve array('ok'=>bool, 'message'=>'', 'usuarios'=>array(...)).
+	public function exportar_usuarios($idusuario_admin, $clave_admin)
+	{
+		global $conexion;
+		$idusuario_admin=(int)$idusuario_admin;
+
+		$error=$this->confirmar_admin($idusuario_admin, $clave_admin);
+		if ($error!='') {
+			return array('ok'=>false, 'message'=>$error);
+		}
+
+		$developer=self::CATEGORIA_DEVELOPER;
+		$rspta=ejecutarConsulta("SELECT u.idusuario, u.nombre, u.apellido_p, u.apellido_m, u.puesto, u.login, u.clave, u.lugar, u.estatus,
+				IFNULL(c.nombre,'Sin clasificar') AS categoria
+			FROM usuario u
+			LEFT JOIN usuario_categoria uc ON uc.idusuario=u.idusuario
+			LEFT JOIN categoria_usuario c ON c.idcategoria_usuario=uc.idcategoria_usuario
+			WHERE IFNULL(c.clave,'')<>'$developer'
+			ORDER BY u.estatus DESC, IFNULL(c.orden,9999), u.nombre, u.apellido_p");
+		if (!$rspta) {
+			return array('ok'=>false, 'message'=>'No se pudo consultar la lista de usuarios.');
+		}
+		$usuarios=array();
+		while ($reg = $rspta->fetch_object()) {
+			$usuarios[]=array(
+				'id'=>(int)$reg->idusuario,
+				'nombre'=>trim(implode(' ', array_filter(array($reg->nombre, $reg->apellido_p, $reg->apellido_m), 'strlen'))),
+				'puesto'=>(string)$reg->puesto,
+				'categoria'=>(string)$reg->categoria,
+				'lugar'=>(string)$reg->lugar,
+				'usuario'=>(string)$reg->login,
+				'clave'=>(string)$reg->clave,
+				'estatus'=>(string)$reg->estatus=='1' ? 'Activo' : 'Inactivo'
+			);
+		}
+
+		//Sin registro en el historial no se entrega
+		$num=count($usuarios);
+		$ip=isset($_SERVER['REMOTE_ADDR']) ? substr($_SERVER['REMOTE_ADDR'], 0, 45) : '';
+		try {
+			$stmt=$conexion->prepare("INSERT INTO exportacion_usuarios (fecha, idusuario, num_usuarios, ip) VALUES (NOW(), ?, ?, ?)");
+			$registrado=false;
+			if ($stmt) {
+				$stmt->bind_param('iis', $idusuario_admin, $num, $ip);
+				$registrado=$stmt->execute();
+				$stmt->close();
+			}
+		} catch (Throwable $e) {
+			$registrado=false;
+		}
+		if (!$registrado) {
+			return array('ok'=>false, 'message'=>'No se pudo registrar la exportación en el historial.');
+		}
+
+		return array('ok'=>true, 'message'=>'', 'usuarios'=>$usuarios);
+	}
+
+	//Historial de exportaciones (las 200 más recientes) para usuarios_claves.php. Solo consulta.
+	public function listar_exportaciones()
+	{
+		try {
+			return ejecutarConsulta("SELECT e.fecha, e.num_usuarios, e.ip, u.login,
+					CONCAT_WS(' ', u.nombre, u.apellido_p) AS nombre
+				FROM exportacion_usuarios e
+				LEFT JOIN usuario u ON u.idusuario=e.idusuario
+				ORDER BY e.idexportacion_usuarios DESC
+				LIMIT 200");
+		} catch (Throwable $e) {
+			return false;
+		}
+	}
+
+	//Misma regla que PanelAdmin::verificar_clave: tiempo constante, distingue mayúsculas y ya acepta password_hash
+	private function clave_correcta($idusuario, $clave)
+	{
+		global $conexion;
+		if (!is_string($clave) || $clave==='') {
+			return false;
+		}
+		$stmt=$conexion->prepare("SELECT clave FROM usuario WHERE idusuario=? AND estatus='1'");
+		if (!$stmt) {
+			return false;
+		}
+		$stmt->bind_param('i', $idusuario);
+		$stmt->execute();
+		$stmt->bind_result($guardada);
+		$existe=$stmt->fetch();
+		$stmt->close();
+		if (!$existe) {
+			return false;
+		}
+		$guardada=(string)$guardada;
+		if (preg_match('/^\$(2y|argon2id|argon2i)\$/', $guardada)) {
+			return password_verify($clave, $guardada);
+		}
+		return hash_equals($guardada, $clave);
 	}
 
 	public function listar_bitacora()

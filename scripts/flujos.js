@@ -733,6 +733,337 @@ function pintar_consolidaciones()
 	$("#tbl_consolidaciones").html(html + "</tbody>");
 }
 
+// ---------------------------------------------------------------- procesos (pedido -> OP -> salida)
+
+var procesos_cache = null;
+//Colores de estado (con icono y texto, nunca solo el color). Listo para entrega y apartado cuentan como abiertos.
+var ESTADOS_PEDIDO = {
+	a_tiempo: { nombre: "Entregado a tiempo", color: "#0aac23", tinta: "#191919", icono: "fa-check" },
+	retraso: { nombre: "Entregado con retraso", color: "#f18a59", tinta: "#191919", icono: "fa-clock-o" },
+	entregado: { nombre: "Entregado sin clasificar", color: "#9c9c9c", tinta: "#191919", icono: "fa-check-circle-o" },
+	cancelado: { nombre: "Cancelado", color: "#dc3c3d", tinta: "#ffffff", icono: "fa-times" },
+	abierto: { nombre: "Abierto", color: "#d5d5d5", tinta: "#191919", icono: "fa-hourglass-half" }
+};
+var ORIGENES_PROCESOS = { nocturna: "consolidación nocturna", boton: "botón Recalcular" };
+
+function cargar_procesos()
+{
+	get("procesos", {}, function (r) {
+		if (!r.ok) {
+			$("#contenido_procesos").html(vacio(r.message || "No se pudo cargar."));
+			return;
+		}
+		procesos_cache = r;
+		pintar_procesos();
+	});
+}
+
+function recalcular_procesos()
+{
+	var boton = $("#btn_recalcular_procesos");
+	boton.prop("disabled", true).html('<i class="fa fa-spinner fa-spin"></i> Calculando...');
+	post("procesos_calcular", {}, function (r) {
+		boton.prop("disabled", false).html('<i class="fa fa-refresh"></i> Recalcular');
+		if (!r.ok) {
+			bootbox.alert(texto(r.message || "No se pudo calcular."));
+		}
+		cargar_procesos();
+	});
+}
+
+//Duración legible a partir de horas
+function duracion(h)
+{
+	if (h === null || h === undefined) {
+		return "—";
+	}
+	if (h < 1) {
+		return Math.round(h * 60) + " min";
+	}
+	if (h < 48) {
+		return (Math.round(h * 10) / 10) + " h";
+	}
+	return (Math.round(h / 24 * 10) / 10) + " días";
+}
+
+function dias(d)
+{
+	return d === null || d === undefined ? "—" : d + (d == 1 ? " día" : " días");
+}
+
+function pct(a, b)
+{
+	return b ? Math.round(a * 100 / b) + "%" : "—";
+}
+
+//Barra horizontal de una sola serie con su valor afuera del extremo; el detalle va en el tooltip
+function barra(valor, maximo, etiqueta, titulo, ancho_max)
+{
+	var ancho = maximo > 0 && valor > 0 ? Math.max(2, Math.round(valor / maximo * (ancho_max || 220))) : 0;
+	return '<div class="barra_fila" title="' + texto(titulo) + '">'
+		+ (ancho ? '<span class="barra" style="width: ' + ancho + 'px;"></span>' : "")
+		+ '<span class="barra_valor">' + etiqueta + "</span></div>";
+}
+
+function estado_pedido(clave)
+{
+	var e = ESTADOS_PEDIDO[clave] || ESTADOS_PEDIDO.abierto;
+	return '<span style="white-space: nowrap;"><span class="punto" style="background-color: ' + e.color + '; border-radius: 2px;"></span>'
+		+ '<i class="fa ' + e.icono + '" style="color: #73879C;"></i> ' + texto(e.nombre) + "</span>";
+}
+
+function pintar_procesos()
+{
+	var r = procesos_cache;
+	var html = "";
+	var boton = '<button type="button" class="btn btn-dark btn-sm pull-right" id="btn_recalcular_procesos" onclick="recalcular_procesos();"><i class="fa fa-refresh"></i> Recalcular</button>';
+	html += '<p class="nota_procesos">' + boton
+		+ "Línea base del proceso <b>pedido → OP → producción → salida → entregado</b>, armada con las fechas que el sistema ya guarda. "
+		+ "Solo lee las tablas del negocio: no cambia nada. Se recalcula cada noche (3:00 a.m.) o con <b>Recalcular</b> (unos segundos).</p>"
+		+ '<div class="clearfix"></div>';
+	if (!r.tabla) {
+		$("#contenido_procesos").html(html + '<div class="alert alert-warning">Falta crear la tabla <b>dev_proceso</b>: ejecute '
+			+ "<b>sql/2026_12_07_flujos_procesos.sql</b> en la base.</div>");
+		return;
+	}
+	var p = r.procesos && r.procesos.pedido_op_salida;
+	if (!p || !p.datos || !p.datos.generado) {
+		html += p && p.resultado == "error"
+			? '<div class="alert alert-danger">El cálculo falló (' + texto(p.intento) + "): " + texto(p.mensaje) + "</div>"
+			: vacio("Todavía no se calcula. Use Recalcular o espere a la consolidación nocturna.");
+		$("#contenido_procesos").html(html);
+		return;
+	}
+	var d = p.datos;
+	html += '<p class="nota_procesos">Pedidos guardados desde el <b>' + texto(d.desde) + "</b> (" + d.meses_ventana + " meses): <b>" + d.pedidos + "</b>. "
+		+ "Calculado el " + texto(p.calculado) + " por " + texto(ORIGENES_PROCESOS[p.origen] || p.origen) + (p.login ? " (" + texto(p.login) + ")" : "")
+		+ " en " + texto(d.segundos) + " s. Dato más reciente: " + texto(d.dato_mas_reciente || "—") + ". Horas de Guadalajara.</p>";
+	if (p.resultado == "error") {
+		html += '<div class="alert alert-danger">El último intento (' + texto(p.intento) + ") falló: " + texto(p.mensaje)
+			+ ". Se muestra el cálculo anterior.</div>";
+	}
+	if (d.dato_mas_reciente && (new Date(d.generado.replace(" ", "T")) - new Date(d.dato_mas_reciente.replace(" ", "T"))) > 7 * 86400000) {
+		html += '<div class="alert alert-warning" style="font-size: 12px;">El movimiento más reciente es del ' + texto(d.dato_mas_reciente)
+			+ ": la base no tiene actividad desde entonces (por ejemplo, una copia vieja en QA). Los días de los pedidos abiertos se cuentan hasta hoy.</div>";
+	}
+	if (!d.pedidos) {
+		$("#contenido_procesos").html(html + vacio("No hay pedidos en el periodo."));
+		return;
+	}
+
+	var res = d.resultados || {};
+	var a_tiempo = res.a_tiempo || 0, retraso = res.retraso || 0;
+	var abiertos_total = (res.abierto || 0) + (res.listo || 0) + (res.apartado || 0);
+	var reprog = d.correcciones ? d.correcciones.reprogramados : 0;
+	html += '<div style="margin-top: 8px;">'
+		+ tarjeta(d.pedidos, "Pedidos")
+		+ tarjeta(duracion(d.ciclo.mediana), "Mediana pedido → entregado")
+		+ tarjeta(duracion(d.ciclo.p90), "9 de cada 10 se entregan antes de")
+		+ tarjeta(pct(a_tiempo, a_tiempo + retraso), "Entregados a tiempo")
+		+ tarjeta(pct(res.cancelado || 0, d.pedidos), "Cancelados")
+		+ tarjeta(abiertos_total, "Abiertos")
+		+ "</div>";
+
+	html += procesos_etapas(d);
+	html += procesos_resultados(d, abiertos_total);
+	html += procesos_promesa(d);
+	html += procesos_variantes(d);
+	html += procesos_correcciones(d);
+	html += procesos_abiertos(d);
+	html += procesos_periodos(d);
+	html += procesos_cobertura(d);
+	$("#contenido_procesos").html(html);
+}
+
+function procesos_etapas(d)
+{
+	var principal = [], detalle = [];
+	var maximo = 0, lenta = null;
+	for (var i = 0; i < d.etapas.length; i++) {
+		var e = d.etapas[i];
+		(e.grupo == "detalle" ? detalle : principal).push(e);
+		if (e.mediana !== null && e.mediana > maximo) {
+			maximo = e.mediana;
+		}
+		if (e.grupo != "detalle" && e.n >= 20 && (!lenta || e.mediana > lenta.mediana)) {
+			lenta = e;
+		}
+	}
+	var filas = function (lista) {
+		var h = "";
+		for (var j = 0; j < lista.length; j++) {
+			var e = lista[j];
+			h += "<tr><td><b>" + texto(e.nombre) + "</b>" + (lenta && e.clave == lenta.clave ? '<span class="marca_texto">la más lenta</span>' : "")
+				+ '<br><small style="color: #73879C;">' + texto(e.detalle) + "</small></td>"
+				+ '<td style="min-width: 300px;">' + barra(e.mediana, maximo, duracion(e.mediana),
+					e.nombre + ": mediana " + duracion(e.mediana) + ", p75 " + duracion(e.p75) + ", p90 " + duracion(e.p90) + " (" + e.n + " pedidos)") + "</td>"
+				+ "<td>" + duracion(e.p75) + "</td><td>" + duracion(e.p90) + "</td><td>" + e.n + "</td>"
+				+ '<td title="La segunda fecha es anterior a la primera: no entra en los tiempos">' + (e.fuera_de_orden || 0) + "</td></tr>";
+		}
+		return h;
+	};
+	var encabezado = "<thead><tr><th>Etapa</th><th>Mediana</th><th>75% en menos de</th><th>90% en menos de</th><th>Pedidos</th>"
+		+ '<th title="La segunda fecha es anterior a la primera">Fuera de orden</th></tr></thead>';
+	return seccion("Tiempo por etapa", "la mitad de los pedidos tarda menos que la mediana; el 90% es el caso lento típico",
+		'<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo">' + encabezado + "<tbody>" + filas(principal) + "</tbody></table></div>"
+		+ '<p class="nota_procesos"><b>Dentro de "OP a primera salida":</b> el último avance de producción se captura muchas veces <b>después</b> de la primera salida '
+		+ "(entregas parciales o captura tardía); esos pedidos aparecen en <i>Fuera de orden</i> de la espera de salida.</p>"
+		+ '<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo">' + encabezado + "<tbody>" + filas(detalle) + "</tbody></table></div>");
+}
+
+function procesos_resultados(d, abiertos_total)
+{
+	var res = d.resultados || {};
+	var grupos = [["a_tiempo", res.a_tiempo || 0], ["retraso", res.retraso || 0], ["entregado", res.entregado || 0],
+		["cancelado", res.cancelado || 0], ["abierto", abiertos_total]];
+	var barra_seg = '<div class="segmentos" role="img" aria-label="Cómo terminan los pedidos">';
+	var leyenda = "";
+	for (var i = 0; i < grupos.length; i++) {
+		var g = grupos[i], e = ESTADOS_PEDIDO[g[0]];
+		if (!g[1]) {
+			continue;
+		}
+		var parte = g[1] / d.pedidos;
+		var porcentaje = Math.round(parte * 100) + "%";
+		barra_seg += '<div class="segmento" style="flex: ' + g[1] + " 0 0; background-color: " + e.color + "; color: " + e.tinta + ';" title="'
+			+ texto(e.nombre + ": " + g[1] + " pedidos (" + porcentaje + ")") + '">' + (parte >= 0.08 ? porcentaje : "") + "</div>";
+		leyenda += '<span class="leyenda_estado">' + estado_pedido(g[0]) + " <b>" + g[1] + "</b></span>";
+	}
+	barra_seg += "</div>";
+
+	var motivos = "";
+	for (var j = 0; j < (d.motivos || []).length; j++) {
+		var m = d.motivos[j];
+		motivos += "<tr><td>" + texto(m.motivo) + "</td><td>" + estado_pedido(m.resultado) + "</td><td>" + m.pedidos + "</td></tr>";
+	}
+	return seccion("Cómo terminan los pedidos", "último estado que marcó el sistema (estatus_pedido_fab)",
+		barra_seg + '<div style="margin-bottom: 10px;">' + leyenda + "</div>"
+		+ '<p class="nota_procesos">Motivos que se capturan al cerrar el pedido (los entregados a tiempo sin motivo no se listan). '
+		+ 'Un motivo de retraso en un pedido marcado "a tiempo" es una inconsistencia de captura.</p>'
+		+ '<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo"><thead><tr><th>Motivo</th><th>Estado</th><th>Pedidos</th></tr></thead><tbody>'
+		+ (motivos || '<tr><td colspan="3" class="vacio">Sin motivos.</td></tr>') + "</tbody></table></div>");
+}
+
+function procesos_promesa(d)
+{
+	var p = d.promesa || {};
+	var filas = [["antes", "Antes de la fecha"], ["mismo_dia", "El mismo día"], ["d1_3", "1 a 3 días tarde"], ["d4_7", "4 a 7 días tarde"],
+		["d8_15", "8 a 15 días tarde"], ["d16", "Más de 15 días tarde"]];
+	var total = 0, maximo = 0;
+	for (var i = 0; i < filas.length; i++) {
+		total += p[filas[i][0]] || 0;
+		maximo = Math.max(maximo, p[filas[i][0]] || 0);
+	}
+	var html = "";
+	for (var j = 0; j < filas.length; j++) {
+		var n = p[filas[j][0]] || 0;
+		html += "<tr><td>" + filas[j][1] + '</td><td style="min-width: 300px;">' + barra(n, maximo, n + " (" + pct(n, total) + ")", filas[j][1] + ": " + n + " pedidos") + "</td></tr>";
+	}
+	return seccion("Entrega contra la fecha prometida", "fecha en que se marcó entregado contra la última fecha de entrega asignada (la anterior no se guarda)",
+		'<table class="table table-sm tabla_flujo" style="max-width: 620px;"><tbody>' + html + "</tbody></table>");
+}
+
+function procesos_variantes(d)
+{
+	var html = "";
+	var total = 0;
+	for (var t in d.resultados) {
+		if (t != "abierto" && t != "listo" && t != "apartado") {
+			total += d.resultados[t];
+		}
+	}
+	for (var i = 0; i < (d.variantes || []).length; i++) {
+		var v = d.variantes[i];
+		var pasos = v.camino.split(" → ");
+		var camino = "";
+		for (var j = 0; j < pasos.length; j++) {
+			camino += (j ? '<span class="flecha_paso">→</span>' : "") + '<span class="paso">' + texto(pasos[j]) + "</span>";
+		}
+		html += "<tr><td>" + camino + "</td><td>" + v.pedidos + "</td><td>" + pct(v.pedidos, total) + "</td><td>" + dias(v.mediana_dias) + "</td></tr>";
+	}
+	return seccion("Caminos de los pedidos cerrados", d.total_variantes + " caminos distintos; los " + (d.variantes || []).length + " más comunes",
+		'<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo"><thead><tr><th>Hitos en el orden en que ocurrieron</th><th>Pedidos</th><th>%</th>'
+		+ "<th>Mediana pedido → entregado</th></tr></thead><tbody>" + (html || '<tr><td colspan="4" class="vacio">Sin pedidos cerrados.</td></tr>') + "</tbody></table></div>");
+}
+
+function procesos_correcciones(d)
+{
+	var c = d.correcciones || { movimientos: [] };
+	var html = "";
+	for (var i = 0; i < c.movimientos.length; i++) {
+		var m = c.movimientos[i];
+		html += "<tr><td>" + texto(m.movimiento) + "</td><td>" + m.veces + "</td><td>" + m.pedidos + "</td>"
+			+ '<td style="' + (m.despues_op ? "font-weight: bold;" : "") + '">' + m.despues_op + "</td></tr>";
+	}
+	return seccion("Correcciones al pedido", "historial_mov",
+		tarjeta(pct(c.con_historial, d.pedidos), "Pedidos con algún movimiento")
+		+ tarjeta(c.reprogramados, "Con la fecha de entrega asignada 2 o más veces")
+		+ tarjeta(c.cambio_producto_despues_op, "Con cambios de producto después de la OP")
+		+ '<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo"><thead><tr><th>Movimiento</th><th>Veces</th><th>Pedidos</th>'
+		+ '<th title="Movimientos registrados después de generar la OP: retrabajo para producción">Después de la OP</th></tr></thead><tbody>'
+		+ (html || '<tr><td colspan="4" class="vacio">Sin movimientos.</td></tr>') + "</tbody></table></div>");
+}
+
+function procesos_abiertos(d)
+{
+	var a = d.abiertos || { por_etapa: [], lista: [], total: 0, antiguos: 0 };
+	var resumen = "";
+	for (var i = 0; i < a.por_etapa.length; i++) {
+		var e = a.por_etapa[i];
+		resumen += "<tr><td>" + texto(e.etapa) + "</td><td>" + e.pedidos + "</td><td>" + dias(e.mediana_dias) + "</td><td>" + e.vencidos + "</td><td>" + e.antiguos + "</td></tr>";
+	}
+	var lista = "";
+	for (var j = 0; j < a.lista.length; j++) {
+		var p = a.lista[j];
+		lista += "<tr><td>" + p.id + "</td><td>" + texto(p.control) + "</td><td>" + texto(p.tipo) + "</td><td>" + texto(p.etapa) + "</td><td>" + dias(p.dias) + "</td>"
+			+ "<td>" + texto(p.prometida || "—") + (p.vencido ? '<span class="marca_texto">vencida</span>' : "")
+			+ (p.reprogramado ? '<span class="marca_texto marca_suave">reasignada</span>' : "") + "</td></tr>";
+	}
+	return seccion("Pedidos abiertos", "en qué etapa se quedaron y cuántos días llevan en ella",
+		'<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo" style="max-width: 760px;"><thead><tr><th>Etapa actual</th><th>Pedidos</th>'
+		+ "<th>Mediana de días en la etapa</th><th>Con fecha de entrega vencida</th><th>Más de " + d.dias_antiguo + " días</th></tr></thead><tbody>"
+		+ (resumen || '<tr><td colspan="5" class="vacio">No hay pedidos abiertos.</td></tr>') + "</tbody></table></div>"
+		+ (a.antiguos ? '<p class="nota_procesos">' + a.antiguos + " pedido(s) llevan más de " + d.dias_antiguo
+			+ " días en su etapa: probablemente quedaron sin cerrar en el sistema. No están en la lista.</p>" : "")
+		+ (lista ? "<p class=\"nota_procesos\">Los " + a.lista.length + " de " + a.total + " con más días en su etapa:</p>"
+			+ '<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo"><thead><tr><th>Pedido (ID)</th><th>Control</th><th>Tipo</th>'
+			+ "<th>Etapa actual</th><th>Días en la etapa</th><th>Fecha de entrega</th></tr></thead><tbody>" + lista + "</tbody></table></div>" : ""));
+}
+
+function procesos_periodos(d)
+{
+	var tabla = function (lista, primera, nombre) {
+		var maximo = 0;
+		for (var i = 0; i < lista.length; i++) {
+			maximo = Math.max(maximo, lista[i].mediana_dias || 0);
+		}
+		var h = "";
+		for (var j = 0; j < lista.length; j++) {
+			var g = lista[j];
+			h += "<tr><td>" + texto(g[primera]) + "</td><td>" + g.pedidos + "</td><td>" + pct(g.a_tiempo, g.a_tiempo + g.retraso) + "</td>"
+				+ "<td>" + g.retraso + "</td><td>" + g.cancelados + "</td><td>" + g.abiertos + "</td>"
+				+ '<td style="min-width: 220px;">' + barra(g.mediana_dias, maximo, dias(g.mediana_dias), nombre + " " + g[primera] + ": mediana " + dias(g.mediana_dias), 150) + "</td></tr>";
+		}
+		return '<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo"><thead><tr><th>' + nombre + "</th><th>Pedidos</th><th>A tiempo</th>"
+			+ "<th>Con retraso</th><th>Cancelados</th><th>Abiertos</th><th>Mediana pedido → entregado</th></tr></thead><tbody>"
+			+ (h || '<tr><td colspan="7" class="vacio">Sin datos.</td></tr>') + "</tbody></table></div>";
+	};
+	return seccion("Por mes", "mes en que se guardó el pedido; los meses recientes tienen más abiertos", tabla(d.meses || [], "mes", "Mes"))
+		+ seccion("Por tipo de pedido", "", tabla(d.tipos || [], "tipo", "Tipo"));
+}
+
+function procesos_cobertura(d)
+{
+	var c = d.cobertura || {};
+	return seccion("Calidad de los datos", "porcentaje de pedidos que tienen cada dato; lo que falta no entra en los tiempos",
+		tarjeta(pct(c.op, d.pedidos), "Con OP")
+		+ tarjeta(pct(c.avance, d.pedidos), "Con avance de producción")
+		+ tarjeta(pct(c.salida, d.pedidos), "Con salida de almacén")
+		+ tarjeta(pct(c.resultado, d.pedidos), "Con estado final")
+		+ tarjeta(pct(c.prometida, d.pedidos), "Con fecha de entrega")
+		+ tarjeta(pct(c.historial, d.pedidos), "Con historial de movimientos"));
+}
+
 if ($("#lista_flujos").length) {
 	cargar_estado();
 	cargar_lista();

@@ -32,7 +32,7 @@ if (!$accesos->es_developer($idusuario_sesion))
 session_write_close();
 
 //Las operaciones que modifican algo solo se aceptan por POST
-$modifican=array('procesar', 'descartar', 'guardar_info', 'reanalizar', 'olvidar', 'guardar_captura', 'borrar_captura');
+$modifican=array('procesar', 'descartar', 'guardar_info', 'reanalizar', 'olvidar', 'guardar_captura', 'borrar_captura', 'procesos_calcular');
 if (in_array($op, $modifican) && $_SERVER['REQUEST_METHOD']!='POST')
 {
 	http_response_code(405);
@@ -76,6 +76,19 @@ try {
 
 			case 'consolidaciones':
 				echo json_encode(array('ok'=>true, 'consolidaciones'=>$flujos->consolidaciones()));
+			break;
+
+			//Pestaña Procesos (modelos/Flujos_procesos.php): solo lee las tablas del negocio
+			case 'procesos':
+				require_once "../modelos/Flujos_procesos.php";
+				$procesos=new Flujos_procesos();
+				echo json_encode(array_merge(array('ok'=>true), $procesos->obtener()), JSON_INVALID_UTF8_SUBSTITUTE);
+			break;
+
+			case 'procesos_calcular':
+				require_once "../modelos/Flujos_procesos.php";
+				$procesos=new Flujos_procesos();
+				echo json_encode($procesos->calcular('boton', $idusuario_sesion));
 			break;
 
 			case 'listar':

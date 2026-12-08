@@ -7,7 +7,8 @@
 //Para probarlo a cualquier hora:   php cli/flujos_nocturno.php --ahora
 //
 //Hace lo mismo que el botón "Consolidar ahora" del módulo, pero con UNA sola conexión a la base para todo, y después
-//borra los archivos de eventos sin consolidar de hace más de los días de los ajustes ("dias_conservar").
+//borra los archivos de eventos sin consolidar de hace más de los días de los ajustes ("dias_conservar") y recalcula
+//la pestaña Procesos (modelos/Flujos_procesos.php, solo lectura de las tablas del negocio).
 //Cada ejecución queda en el historial de consolidaciones (tabla dev_flujo_consolidacion, pestaña Consolidaciones),
 //incluso si falla la conexión a la base, y la última en nocturna.json de la carpeta de datos.
 //Sin config/entorno_dev.php, o con la consolidación nocturna apagada en los ajustes, no hace nada.
@@ -139,6 +140,23 @@ if (!$ocupado) {
 }
 $registro['archivos_descartados']=$descartados;
 $registro['archivos_no_borrados']+=count($fallidos);
+
+//Pestaña Procesos: resumen de pedido -> OP -> salida, de solo lectura sobre las tablas del negocio (unos segundos)
+require_once __DIR__.'/../modelos/Flujos_procesos.php';
+$procesos=new Flujos_procesos();
+try {
+	if (!$procesos->tabla_existe()) {
+		$mensajes[]='Procesos: no se calcularon porque falta la tabla dev_proceso (sql/2026_12_07_flujos_procesos.sql).';
+	} else {
+		$p=$procesos->calcular('nocturna');
+		if (!$p['ok']) {
+			$mensajes[]='Procesos: '.$p['message'];
+		}
+	}
+} catch (Throwable $e) {
+	$fallo=true;
+	$mensajes[]='Procesos: '.$e->getMessage();
+}
 
 if ($fallo || $registro['archivos_no_borrados']) {
 	$registro['resultado']='error';

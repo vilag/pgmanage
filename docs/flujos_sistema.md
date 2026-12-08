@@ -9,6 +9,21 @@ Módulo `flujos.php` (menú **Flujos del sistema**, solo categoría **developer*
 - **Historial de consolidaciones** en `dev_flujo_consolidacion` (pestaña **Consolidaciones**): una fila por corrida (nocturna, botón, al abrir el módulo o **Descartar eventos**) con los eventos consolidados, los archivos de eventos que se borraron después, los que no se pudieron borrar, y si fue correcta, incompleta o falló, con el motivo. Si la base no responde, la corrida se anota en un archivo de la carpeta de datos y pasa a la tabla en la siguiente consolidación.
 - El developer puede ponerle nombre y notas a cada flujo, volver a analizar su código u olvidarlo.
 
+## Pestaña Procesos (pedido → OP → salida)
+
+Línea base para optimizar el proceso sin tocarlo. Arma la línea de tiempo de cada pedido guardado en los últimos 24 meses con las fechas que el sistema ya guarda y la resume:
+
+- **Tiempo por etapa**: mediana, 75% y 90% de: captura del pedido, espera de OP, OP a primera salida, surtido sin OP y cierre. Aparte, producción (hasta el último avance o empaque) y espera de salida. También cuenta los pedidos con fechas *fuera de orden*, que no entran en los tiempos.
+- **Cómo terminan** (estatus_pedido_fab) y sus motivos de retraso y cancelación. También la **entrega contra la fecha prometida**.
+- **Caminos**: los hitos en el orden en que ocurrieron (por ejemplo, avances de producción capturados después de la salida).
+- **Correcciones** (historial_mov): reasignaciones de fecha y cambios de producto después de la OP.
+- **Pedidos abiertos**: en qué etapa están y cuántos días llevan en ella.
+- Desgloses **por mes** y **por tipo**, y **calidad de los datos**: qué porcentaje de pedidos tiene cada fecha.
+
+De dónde sale cada fecha está al inicio de `modelos/Flujos_procesos.php`.
+
+Solo **lee** las tablas del negocio. Lo único que escribe es la tabla `dev_proceso`, un JSON por proceso; si un cálculo falla, se conserva el anterior y se muestra el error. Se recalcula en la consolidación nocturna (el resultado aparece en su mensaje si falla) o con el botón **Recalcular**, como máximo una vez por minuto y uno a la vez. Son 7 consultas que recorren cada tabla una vez, agrupando por pedido (menos de 1 segundo con la base de QA). Nunca hace una consulta por pedido, porque las tablas de seguimiento no tienen índice por `idpedido`.
+
 ## Por qué no sobrecarga el sistema
 
 - Sin `config/entorno_dev.php` no hace nada (solo revisa que el archivo no existe). Con el archivo, la captura empieza **pausada**.
@@ -24,7 +39,7 @@ Lo que el usuario escribe, el SQL, los parámetros (solo `op`) ni las respuestas
 
 ## Puesta en marcha en QA
 
-1. Ejecutar en la base de QA `sql/2026_10_30_flujos.sql` y `sql/2026_10_31_flujos_consolidacion.sql`.
+1. Ejecutar en la base de QA `sql/2026_10_30_flujos.sql`, `sql/2026_10_31_flujos_consolidacion.sql` y `sql/2026_12_07_flujos_procesos.sql`.
 2. Crear el usuario developer: editar la contraseña en `sql/2026_10_30_usuario_developer.sql` (mínimo 12 caracteres; **no guardar el archivo con la contraseña**, el repositorio es público) y ejecutarlo. Crea el login `developer` (ID 9000) como copia del administrador del sistema (ID 1) con categoría Developer. El developer siempre ve el menú nuevo.
 3. Copiar `config/entorno_dev.ejemplo.php` como `config/entorno_dev.php` y poner en `carpeta_datos` una carpeta **fuera de la carpeta pública** (en Hostinger, junto a `public_html`; en Docker, `/tmp/pgmanage_flujos`). Es la ruta **dentro del servidor**, no la dirección web del Administrador de archivos: en Hostinger empieza con `/home/<usuario>/` (por ejemplo `/home/u123456789/domains/<dominio>/pgmanage_flujos`).
 4. Entrar como developer → **Panel de administración** (`panel_admin.php`) → pestaña **Flujos** → marcar **Capturar flujos** → **Guardar**. Al guardar se crea la carpeta de datos.
@@ -34,7 +49,7 @@ Para capturas de pantalla: en la misma pestaña **Flujos** del panel, activar **
 
 ## Consolidación nocturna (Cron Job)
 
-`cli/flujos_nocturno.php` consolida todo lo pendiente cada día a las **3:00 a.m. de Guadalajara**, sin que nadie abra el módulo, y borra los archivos de eventos sin consolidar de hace más de N días (ajuste **Borrar eventos sin consolidar con más de**, 30 por defecto). Solo borra archivos `eventos_*.jsonl` / `proceso_*.jsonl` de la carpeta de datos: nunca los flujos guardados ni datos del sistema.
+`cli/flujos_nocturno.php` consolida todo lo pendiente cada día a las **3:00 a.m. de Guadalajara**, sin que nadie abra el módulo, recalcula la pestaña **Procesos** y borra los archivos de eventos sin consolidar de hace más de N días (ajuste **Borrar eventos sin consolidar con más de**, 30 por defecto). Solo borra archivos `eventos_*.jsonl` / `proceso_*.jsonl` de la carpeta de datos: nunca los flujos guardados ni datos del sistema.
 
 - El Cron Job se programa **cada hora**; el script solo trabaja cuando en Guadalajara son las 3 a.m. (una vez por día) y en las demás horas termina sin abrir la base. Así no importa la zona horaria del servidor.
 - Usa una sola conexión a la base para toda la consolidación (tope de 5 minutos).
@@ -75,5 +90,6 @@ Mismo procedimiento, más el Cron Job. Mientras no exista `config/entorno_dev.ph
 | `ajax/flujos_evento.php` | Recibe el paquete del navegador |
 | `scripts/flujos_pantalla.js` | Botón de captura de pantalla (solo developers) |
 | `modelos/Flujos.php`, `ajax/flujos.php`, `flujos.php`, `scripts/flujos.js` | Consolidación, análisis de código y pantalla del módulo |
-| `cli/flujos_nocturno.php` | Consolidación y limpieza nocturna (Cron Job) |
-| `sql/2026_10_30_flujos.sql`, `sql/2026_10_31_flujos_consolidacion.sql`, `sql/2026_10_30_usuario_developer.sql` | Tablas, historial de consolidaciones y usuario developer |
+| `cli/flujos_nocturno.php` | Consolidación, limpieza y cálculo de Procesos nocturnos (Cron Job) |
+| `modelos/Flujos_procesos.php` | Pestaña Procesos (solo lectura de las tablas del negocio) |
+| `sql/2026_10_30_flujos.sql`, `sql/2026_10_31_flujos_consolidacion.sql`, `sql/2026_12_07_flujos_procesos.sql`, `sql/2026_10_30_usuario_developer.sql` | Tablas, historial de consolidaciones, procesos y usuario developer |

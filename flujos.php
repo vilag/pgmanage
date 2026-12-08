@@ -58,6 +58,18 @@ if (accesos_menu()->es_developer($_SESSION['idusuario']))
                     .tabla_flujo td, .tabla_flujo th { font-size: 12px; vertical-align: top !important; }
                     .accion_comun { opacity: 0.6; }
                     .vacio { color: #999; font-size: 12px; }
+                    /* Pestaña Procesos: barras de una sola serie (azul) y barra segmentada con colores de estado + icono y texto */
+                    .barra_fila { display: flex; align-items: center; white-space: nowrap; }
+                    .barra { display: inline-block; height: 14px; background-color: #257de0; border-radius: 0 4px 4px 0; margin-right: 6px; }
+                    .barra_valor { font-size: 12px; color: #2A3F54; }
+                    .segmentos { display: flex; height: 28px; margin: 6px 0 4px 0; }
+                    .segmento { height: 28px; border-radius: 4px; margin-right: 2px; font-size: 12px; line-height: 28px; padding-left: 6px; white-space: nowrap; }
+                    .segmento:last-child { margin-right: 0; }
+                    .leyenda_estado { display: inline-block; margin: 0 14px 4px 0; font-size: 12px; color: #2A3F54; }
+                    .leyenda_estado .punto { border-radius: 2px; }
+                    .marca_texto { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 3px; background-color: #2A3F54; color: #fff; margin-left: 4px; }
+                    .marca_suave { background-color: #E6E9ED; color: #2A3F54; }
+                    .nota_procesos { color: #73879C; font-size: 12px; }
                   </style>
 
                   <div class="x_title">
@@ -87,6 +99,7 @@ if (accesos_menu()->es_developer($_SESSION['idusuario']))
                       <li class="nav-item"><a class="nav-link active" data-toggle="tab" href="#tab_flujos" role="tab"><i class="fa fa-sitemap"></i> Flujos</a></li>
                       <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tab_mapa" role="tab" onclick="cargar_mapa();"><i class="fa fa-table"></i> Mapa de datos</a></li>
                       <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tab_novedades" role="tab" onclick="cargar_novedades();"><i class="fa fa-bell-o"></i> Novedades</a></li>
+                      <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tab_procesos" role="tab" onclick="cargar_procesos();"><i class="fa fa-line-chart"></i> Procesos</a></li>
                       <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tab_consolidaciones" role="tab" onclick="cargar_consolidaciones();"><i class="fa fa-history"></i> Consolidaciones</a></li>
                       <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#tab_ajustes" role="tab"><i class="fa fa-cog"></i> Ajustes de developer</a></li>
                     </ul>
@@ -123,6 +136,10 @@ if (accesos_menu()->es_developer($_SESSION['idusuario']))
                         <div style="overflow-x: auto;">
                           <table class="table table-sm tabla_flujo" id="tbl_novedades"></table>
                         </div>
+                      </div>
+
+                      <div class="tab-pane fade" id="tab_procesos" role="tabpanel">
+                        <div id="contenido_procesos"><p class="vacio">Cargando...</p></div>
                       </div>
 
                       <div class="tab-pane fade" id="tab_consolidaciones" role="tabpanel">

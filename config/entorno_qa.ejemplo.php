@@ -45,5 +45,6 @@ return array(
 		'sql/2026_10_29_developer.sql',
 		'sql/2026_10_30_flujos.sql',
 		'sql/2026_10_31_flujos_consolidacion.sql',
+		'sql/2026_12_07_flujos_procesos.sql',
 	),
 );

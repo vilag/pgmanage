@@ -17,11 +17,18 @@
 //  op.fecha_registro            se genera la OP (ligada por op_detalle_prod -> pg_detped.idpedido)
 //  op_avance_prod.fecha_hora    avances de producción capturados por área
 //  op_detalle_prod.fecha_empaque  empaque
+//  pg_detped (partidas)         partidas terminadas: la misma regla que pg_pedidos.fecha_valid_term (calculos_base1.php)
 //  salidas.fecha_salida         salida de almacén (ligada por salidas_entregas.idpedido)
 //  estatus_pedido_fab           estado final que marca el sistema: entregado a tiempo / con retraso (con motivo),
 //                               listo para entrega, cancelado, apartado (por color, ver Diseno::guardar_coment_ped)
 //  historial_mov                correcciones del pedido (fechas de entrega, productos, descuentos, IVA...)
 //  pg_pedidos.fecha_entrega     última fecha de entrega asignada (la anterior se pierde al reasignarla)
+//
+//Los pedidos de reposición de existencias (cliente "EXISTENCIAS PG" o tipo 4) no entran, igual que en welcome.php.
+//Esta pestaña sustituye a welcome.php, que ya no se usa: la sección "Indicadores de producción y entrega" calcula sus
+//dos indicadores (producción a tiempo y entrega después de terminar) con la misma regla, pero directo de las partidas,
+//sin depender de calculos_base1.php; también sus listas de pedidos fuera de tiempo, el resumen por año, los pedidos
+//por lugar y los productos más pedidos.
 require_once __DIR__."/../config/Conexion.php";
 
 Class Flujos_procesos
@@ -30,6 +37,13 @@ Class Flujos_procesos
 	//Pedidos registrados en los últimos N meses
 	const MESES=24;
 	const MESES_TABLA=18;
+	//Indicadores de welcome.php: últimos N meses. Deja MESES-N meses de margen para los pedidos largos (registrados
+	//mucho antes de terminar o de su fecha de entrega), que si no quedarían fuera de la ventana
+	const MESES_INDICADORES=12;
+	//Pedidos fuera de tiempo de los indicadores que se listan con su justificación: los de los últimos N meses
+	const MESES_LISTA_FUERA=3;
+	const MAX_FUERA=80;
+	const MAX_PRODUCTOS=15;
 	const MAX_ABIERTOS=40;
 	//Un pedido abierto con más días que esto en su etapa se cuenta aparte (probablemente quedó sin cerrar en el sistema)
 	const DIAS_ANTIGUO=180;
@@ -39,30 +53,42 @@ Class Flujos_procesos
 	//El botón no recalcula si el último cálculo tiene menos de esto
 	const SEGUNDOS_ENTRE_CALCULOS=60;
 	const CANDADO='pgmanage_dev_proceso';
+	//Pedidos de reposición interna de existencias: el cliente "EXISTENCIAS PG" (2509, 2511, 2512) y el tipo 4. No son
+	//pedidos de clientes y no entran en ningún cálculo, igual que en los indicadores de welcome.php (modelos/Welcome.php).
+	const CLIENTES_INTERNOS=array(2509, 2511, 2512);
+	const TIPO_INTERNO=4;
+	//Estados de partida (pg_detped.estatus) con los que la partida ya está terminada
+	const ESTATUS_TERMINADOS="'Surtido','Fabricado','Existencia','Cancelado'";
 
 	//Color con que el sistema marca el estado de un pedido en estatus_pedido_fab
 	private static $grupos=array('0BF6BF'=>'a_tiempo', '7E0CA8'=>'retraso', '09A004'=>'listo', 'BF0E13'=>'cancelado', 'EE3676'=>'apartado');
 	private static $tipos=array(0=>'Sin tipo', 1=>'Comercial', 2=>'Licitación', 3=>'Muestras', 4=>'Existencias');
 	//Hitos de la línea de tiempo, en el orden en que deberían ocurrir
-	private static $hitos=array('activacion'=>'Pedido abierto', 'registro'=>'Pedido guardado', 'op'=>'OP', 'fin_produccion'=>'Último avance de producción',
+	private static $hitos=array('activacion'=>'Pedido abierto', 'registro'=>'Pedido guardado', 'op'=>'OP', 'terminado'=>'Partidas terminadas',
 		'listo'=>'Listo para entrega', 'salida'=>'Salida', 'entregado'=>'Entregado', 'cancelado'=>'Cancelado');
-	//grupo principal: etapas sucesivas del pedido. grupo detalle: dentro de "OP a primera salida"; el último avance de
-	//producción muchas veces se captura después de la primera salida (entregas parciales o captura tardía)
+	//"terminado" es la misma fecha que usan los indicadores de welcome.php (pg_pedidos.fecha_valid_term, que calcula
+	//calculos_base1.php): cuando todas las cantidades del pedido quedan fabricadas, surtidas, de existencia o canceladas,
+	//la última fecha de sus partidas. Aquí se calcula directo de las partidas para no depender de que corra ese script.
+	//grupo principal: etapas del pedido. grupo detalle: otras formas de medir lo mismo. La espera de salida va en el
+	//detalle porque en muchos pedidos la terminación queda después de la primera salida: el surtido de la partida
+	//(fecha_hora2) se registra al salir. Igual el último avance de producción (entregas parciales o captura tardía).
 	private static $etapas=array(
 		array('clave'=>'captura', 'grupo'=>'principal', 'nombre'=>'Captura del pedido', 'desde'=>'activacion', 'hasta'=>'registro', 'con_op'=>null,
 			'detalle'=>'Desde que se abre el pedido hasta que se guarda'),
 		array('clave'=>'espera_op', 'grupo'=>'principal', 'nombre'=>'Espera de OP', 'desde'=>'registro', 'hasta'=>'op', 'con_op'=>true,
 			'detalle'=>'Del pedido guardado a su primera orden de producción'),
-		array('clave'=>'op_salida', 'grupo'=>'principal', 'nombre'=>'OP a primera salida', 'desde'=>'op', 'hasta'=>'salida', 'con_op'=>true,
-			'detalle'=>'Producción y surtido: de la primera OP a la primera salida de almacén'),
-		array('clave'=>'sin_op', 'grupo'=>'principal', 'nombre'=>'Surtido sin OP', 'desde'=>'registro', 'hasta'=>'salida', 'con_op'=>false,
-			'detalle'=>'Pedidos sin OP (de existencia): del pedido guardado a la primera salida'),
+		array('clave'=>'produccion', 'grupo'=>'principal', 'nombre'=>'Producción', 'desde'=>'op', 'hasta'=>'terminado', 'con_op'=>true,
+			'detalle'=>'De la primera OP a que todas las partidas quedan terminadas (la fecha de terminación de welcome.php)'),
+		array('clave'=>'sin_op', 'grupo'=>'principal', 'nombre'=>'Surtido sin OP', 'desde'=>'registro', 'hasta'=>'terminado', 'con_op'=>false,
+			'detalle'=>'Pedidos sin OP: del pedido guardado a que todas las partidas quedan surtidas o de existencia'),
 		array('clave'=>'cierre', 'grupo'=>'principal', 'nombre'=>'Cierre', 'desde'=>'salida', 'hasta'=>'entregado', 'con_op'=>null,
 			'detalle'=>'De la primera salida a que el pedido se marca como entregado'),
-		array('clave'=>'produccion', 'grupo'=>'detalle', 'nombre'=>'Producción', 'desde'=>'op', 'hasta'=>'fin_produccion', 'con_op'=>true,
+		array('clave'=>'espera_salida', 'grupo'=>'detalle', 'nombre'=>'Espera de salida', 'desde'=>'terminado', 'hasta'=>'salida', 'con_op'=>null,
+			'detalle'=>'De las partidas terminadas a la primera salida de almacén'),
+		array('clave'=>'op_salida', 'grupo'=>'detalle', 'nombre'=>'OP a primera salida', 'desde'=>'op', 'hasta'=>'salida', 'con_op'=>true,
+			'detalle'=>'De la primera OP a la primera salida de almacén'),
+		array('clave'=>'ultimo_avance', 'grupo'=>'detalle', 'nombre'=>'OP a último avance', 'desde'=>'op', 'hasta'=>'fin_produccion', 'con_op'=>true,
 			'detalle'=>'De la primera OP al último avance o empaque capturado'),
-		array('clave'=>'espera_salida', 'grupo'=>'detalle', 'nombre'=>'Espera de salida', 'desde'=>'fin_produccion', 'hasta'=>'salida', 'con_op'=>true,
-			'detalle'=>'Del último avance de producción a la primera salida de almacén'),
 	);
 
 	private $tabla=null;
@@ -265,23 +291,40 @@ Class Flujos_procesos
 		$desde=$inicio_ventana->modify('first day of this month')->modify('-'.self::MESES.' months')->format('Y-m-d 00:00:00');
 
 		$p=array();
-		$r=$this->filas("SELECT idpg_pedidos, fecha_activacion, fecha_pedido, fecha_entrega, estatus, tipo, no_control
-			FROM pg_pedidos WHERE estatus2=1 AND fecha_pedido>='$desde'");
+		$internos=0;
+		//lugar: el del usuario que capturó el pedido (welcome.php agrupaba así sus pedidos por mes, tabla ped_lugar_anio).
+		//coment_vencim y coment_entrega_ind: justificaciones de producción y de entrega que se capturaban en welcome.php.
+		$r=$this->filas("SELECT p.idpg_pedidos, p.fecha_activacion, p.fecha_pedido, p.fecha_entrega, p.estatus, p.tipo, p.no_control, p.idcliente,
+				LEFT(TRIM(IFNULL(p.coment_entrega_ind, '')), 200), LEFT(TRIM(IFNULL(p.coment_vencim, '')), 200), TRIM(IFNULL(u.lugar, ''))
+			FROM pg_pedidos p LEFT JOIN usuario u ON u.idusuario=p.idusuario
+			WHERE p.estatus2=1 AND p.fecha_pedido>='$desde'");
 		while ($f=$r->fetch_row()) {
+			if (in_array((int)$f[7], self::CLIENTES_INTERNOS) || (int)$f[5]==self::TIPO_INTERNO) {
+				$internos++;
+				continue;
+			}
 			$p[(int)$f[0]]=array(
 				'activacion'=>self::t($f[1]), 'registro'=>self::t($f[2]),
 				'prometida'=>preg_match('/^\d{4}-\d{2}-\d{2}/', (string)$f[3]) ? self::t(substr($f[3], 0, 10).' 00:00:00') : null,
 				'estatus'=>strtoupper(trim((string)$f[4])), 'tipo'=>(int)$f[5], 'control'=>(string)$f[6],
-				'op'=>null, 'ops'=>0, 'inicio_produccion'=>null, 'fin_produccion'=>null, 'listo'=>null, 'salida'=>null, 'salidas'=>0,
-				'entregado'=>null, 'cancelado'=>null, 'final'=>null, 'motivo'=>'', 'partidas'=>0, 'partidas_canceladas'=>0, 'movs'=>array()
+				'coment_entrega'=>(string)$f[8], 'justificado'=>$f[8]!=='', 'coment_vencim'=>(string)$f[9],
+				'lugar'=>$f[10]!=='' ? $f[10] : '(sin lugar)',
+				'op'=>null, 'ops'=>0, 'inicio_produccion'=>null, 'fin_produccion'=>null, 'terminado'=>null, 'con_produccion'=>false,
+				'listo'=>null, 'salida'=>null, 'salidas'=>0, 'entregado'=>null, 'entregado_ultimo'=>null, 'cancelado'=>null, 'final'=>null,
+				'motivo'=>'', 'partidas'=>0, 'partidas_canceladas'=>0, 'movs'=>array()
 			);
 		}
-		$base=array('generado'=>$ahora->format('Y-m-d H:i:s'), 'desde'=>substr($desde, 0, 10), 'meses_ventana'=>self::MESES, 'pedidos'=>count($p));
+		//Última vez que calculos_base1.php llenó los campos de los indicadores de welcome.php
+		$r=$this->filas("SELECT MAX(calculos_base) FROM pg_pedidos WHERE calculos_base>'2000-01-01'");
+		$f=$r->fetch_row();
+		$base=array('generado'=>$ahora->format('Y-m-d H:i:s'), 'desde'=>substr($desde, 0, 10), 'meses_ventana'=>self::MESES, 'pedidos'=>count($p),
+			'internos_excluidos'=>$internos, 'calculos_base'=>$f ? $f[0] : null, 'anios'=>$this->anios());
 		if (!$p) {
 			return $base;
 		}
 		//Las tablas de seguimiento no tienen índice por idpedido: se recorren una vez desde el primer pedido de la ventana
 		$min=(int)min(array_keys($p));
+		$base['productos']=$this->productos($min, $desde);
 
 		//OP: op_detalle_prod liga cada OP con la partida (pg_detped) y la partida con el pedido
 		$r=$this->filas("SELECT d.idpedido, MIN(IF(o.fecha_registro>'2000-01-01', o.fecha_registro, NULL)), COUNT(DISTINCT x.idop),
@@ -310,12 +353,30 @@ Class Flujos_procesos
 			}
 		}
 
-		$r=$this->filas("SELECT idpedido, COUNT(*), SUM(estatus='Cancelado') FROM pg_detped WHERE idpedido>=$min GROUP BY idpedido");
+		//Partidas terminadas, con la misma regla que calculos_base1.php (fecha_valid_term): lo terminado cubre lo pedido
+		//(pg_detalle_pedidos) y la fecha es la última de fecha_hora (cambio de estatus) y fecha_hora2 (surtido)
+		$pedido_total=array();
+		$r=$this->filas("SELECT idpg_pedidos, SUM(cantidad) FROM pg_detalle_pedidos WHERE idpg_pedidos>=$min GROUP BY idpg_pedidos");
+		while ($f=$r->fetch_row()) {
+			$pedido_total[(int)$f[0]]=(float)$f[1];
+		}
+		$r=$this->filas("SELECT idpedido, COUNT(*), SUM(estatus='Cancelado'), SUM(IF(estatus IN (".self::ESTATUS_TERMINADOS."), cantidad, 0)),
+				MAX(IF(fecha_hora>'2000-01-01', fecha_hora, NULL)), MAX(IF(fecha_hora2>'2000-01-01', fecha_hora2, NULL)),
+				SUM(estatus IN ('Fabricado', 'Produccion'))
+			FROM pg_detped WHERE idpedido>=$min GROUP BY idpedido");
 		while ($f=$r->fetch_row()) {
 			$id=(int)$f[0];
-			if (isset($p[$id])) {
-				$p[$id]['partidas']=(int)$f[1];
-				$p[$id]['partidas_canceladas']=(int)$f[2];
+			if (!isset($p[$id])) {
+				continue;
+			}
+			$p[$id]['partidas']=(int)$f[1];
+			$p[$id]['partidas_canceladas']=(int)$f[2];
+			//Lleva producción si alguna partida está en producción o fabricada (el universo del indicador de producción)
+			$p[$id]['con_produccion']=(int)$f[6]>0;
+			$total=isset($pedido_total[$id]) ? $pedido_total[$id] : 0;
+			if ($total>0 && (float)$f[3]>=$total) {
+				$ultima=max((int)self::t($f[4]), (int)self::t($f[5]));
+				$p[$id]['terminado']=$ultima ? $ultima : null;
 			}
 		}
 
@@ -340,8 +401,14 @@ Class Flujos_procesos
 			$color=strtoupper(ltrim(trim((string)$f[1]), '#'));
 			$grupo=isset(self::$grupos[$color]) ? self::$grupos[$color] : 'otro';
 			$t=self::t($f[3]);
-			if (($grupo=='a_tiempo' || $grupo=='retraso') && !$p[$id]['entregado']) {
-				$p[$id]['entregado']=$t;
+			if ($grupo=='a_tiempo' || $grupo=='retraso') {
+				if (!$p[$id]['entregado']) {
+					$p[$id]['entregado']=$t;
+				}
+				//El indicador de entregas de welcome.php usa la fecha de entrega más reciente
+				if ($t && $t>$p[$id]['entregado_ultimo']) {
+					$p[$id]['entregado_ultimo']=$t;
+				}
 			} elseif ($grupo=='listo' && !$p[$id]['listo']) {
 				$p[$id]['listo']=$t;
 			} elseif ($grupo=='cancelado' && !$p[$id]['cancelado']) {
@@ -360,6 +427,72 @@ Class Flujos_procesos
 		}
 
 		return array_merge($base, $this->resumir($p, $t_ahora, $hoy));
+	}
+
+	//Resumen por año de toda la historia, como el de welcome.php (tabla indicadores, que llenaba calculos_ind.php):
+	//pedidos, con partidas terminadas, entregados y cancelados. Sin pedidos internos. Una sola consulta agrupada.
+	//Terminado: la regla de hoy (partidas) o que calculos_base1.php ya lo haya registrado (pg_pedidos.cant_est, que nunca
+	//baja). Sin lo segundo no coinciden los años viejos: muchas partidas de pedidos ya entregados quedaron después como
+	//"Apartado" y hoy no cuentan como terminadas.
+	private function anios()
+	{
+		$internos=implode(',', self::CLIENTES_INTERNOS);
+		$r=$this->filas("SELECT YEAR(p.fecha_pedido), COUNT(*), SUM(IFNULL(t.terminado, 0)=1 OR (x.total>0 AND p.cant_est>=x.total)),
+				SUM(p.estatus='ENTREGADO'), SUM(p.estatus='CANCELADO')
+			FROM pg_pedidos p
+			LEFT JOIN (SELECT idpg_pedidos, SUM(cantidad) AS total FROM pg_detalle_pedidos GROUP BY idpg_pedidos) x ON x.idpg_pedidos=p.idpg_pedidos
+			LEFT JOIN (
+				SELECT d.idpedido, SUM(IF(d.estatus IN (".self::ESTATUS_TERMINADOS."), d.cantidad, 0))>=MAX(x2.total) AS terminado
+				FROM pg_detped d JOIN (SELECT idpg_pedidos, SUM(cantidad) AS total FROM pg_detalle_pedidos GROUP BY idpg_pedidos) x2
+					ON x2.idpg_pedidos=d.idpedido
+				WHERE x2.total>0 GROUP BY d.idpedido) t ON t.idpedido=p.idpg_pedidos
+			WHERE p.estatus2=1 AND p.fecha_pedido>'2000-01-01' AND p.idcliente NOT IN ($internos) AND p.tipo<>".self::TIPO_INTERNO."
+			GROUP BY YEAR(p.fecha_pedido) ORDER BY 1");
+		$anios=array();
+		while ($f=$r->fetch_row()) {
+			$anios[]=array('anio'=>(int)$f[0], 'pedidos'=>(int)$f[1], 'terminados'=>(int)$f[2], 'entregados'=>(int)$f[3], 'cancelados'=>(int)$f[4]);
+		}
+		return $anios;
+	}
+
+	//Productos más pedidos en pedidos comerciales y de licitación de la ventana (welcome.php los mostraba de toda la
+	//historia): cantidad y número de pedidos, sin pedidos cancelados ni internos
+	private function productos($min, $desde)
+	{
+		$internos=implode(',', self::CLIENTES_INTERNOS);
+		$r=$this->filas("SELECT d.idproducto, p.tipo, SUM(d.cantidad), COUNT(DISTINCT d.idpg_pedidos)
+			FROM pg_detalle_pedidos d JOIN pg_pedidos p ON p.idpg_pedidos=d.idpg_pedidos
+			WHERE d.idpg_pedidos>=$min AND p.estatus2=1 AND p.fecha_pedido>='$desde' AND p.estatus<>'CANCELADO' AND p.tipo IN (1, 2)
+				AND p.idcliente NOT IN ($internos) AND d.idproducto>0
+			GROUP BY d.idproducto, p.tipo");
+		$por_tipo=array(1=>array(), 2=>array());
+		while ($f=$r->fetch_row()) {
+			$por_tipo[(int)$f[1]][]=array('id'=>(int)$f[0], 'cantidad'=>(float)$f[2], 'pedidos'=>(int)$f[3]);
+		}
+		$resultado=array();
+		$ids=array();
+		foreach ($por_tipo as $tipo => $lista) {
+			usort($lista, function ($a, $b) { return $b['cantidad']==$a['cantidad'] ? 0 : ($b['cantidad']>$a['cantidad'] ? 1 : -1); });
+			$lista=array_slice($lista, 0, self::MAX_PRODUCTOS);
+			foreach ($lista as $x) {
+				$ids[$x['id']]=true;
+			}
+			$resultado[self::$tipos[$tipo]]=$lista;
+		}
+		$nombres=array();
+		if ($ids) {
+			$r=$this->filas("SELECT idproducto, codigo, nombre FROM productos WHERE idproducto IN (".implode(',', array_map('intval', array_keys($ids))).")");
+			while ($f=$r->fetch_row()) {
+				$nombres[(int)$f[0]]=array((string)$f[1], mb_substr((string)$f[2], 0, 100));
+			}
+		}
+		foreach ($resultado as $tipo => $lista) {
+			foreach ($lista as $k => $x) {
+				$resultado[$tipo][$k]['codigo']=isset($nombres[$x['id']]) ? $nombres[$x['id']][0] : '';
+				$resultado[$tipo][$k]['nombre']=isset($nombres[$x['id']]) ? $nombres[$x['id']][1] : '(producto '.$x['id'].')';
+			}
+		}
+		return $resultado;
 	}
 
 	//Resultado de cada pedido: el último estado que marcó el sistema o, si no hay, su estatus
@@ -399,9 +532,16 @@ Class Flujos_procesos
 		$abiertos=array();
 		$por_etapa=array();
 		$antiguos=0;
-		$cobertura=array('op'=>0, 'avance'=>0, 'salida'=>0, 'resultado'=>0, 'historial'=>0, 'prometida'=>0);
+		$cobertura=array('op'=>0, 'avance'=>0, 'terminado'=>0, 'salida'=>0, 'resultado'=>0, 'historial'=>0, 'prometida'=>0);
 		$mas_reciente=0;
 		$primer_mes=date('Y-m', strtotime('-'.(self::MESES_TABLA-1).' months', strtotime(date('Y-m-01', $t_ahora))));
+		$ultimo_mes=date('Y-m', $t_ahora);
+		$primer_mes_ind=date('Y-m', strtotime('-'.(self::MESES_INDICADORES-1).' months', strtotime(date('Y-m-01', $t_ahora))));
+		$indicadores=array();
+		$sin_fecha_entrega=0;
+		$prod_fuera=array();
+		$ent_fuera=array();
+		$lugares=array();
 
 		foreach ($p as $id => $x) {
 			$res=self::resultado($x);
@@ -410,13 +550,81 @@ Class Flujos_procesos
 				//Cancelado por estatus, sin fecha: queda como hito sin hora
 				$x['cancelado']=0;
 			}
-			foreach (array('registro', 'op', 'fin_produccion', 'salida', 'entregado', 'listo') as $h) {
+			foreach (array('registro', 'op', 'fin_produccion', 'terminado', 'salida', 'entregado', 'listo') as $h) {
 				if ($x[$h] && $x[$h]>$mas_reciente && $x[$h]<=$t_ahora+86400) {
 					$mas_reciente=$x[$h];
 				}
 			}
 			$cobertura['op']+=$x['op'] || $x['ops'] ? 1 : 0;
 			$cobertura['avance']+=$x['inicio_produccion'] ? 1 : 0;
+			$cobertura['terminado']+=$x['terminado'] ? 1 : 0;
+
+			//Indicadores de welcome.php con su misma regla (modelos/Welcome.php y calculos_base1.php), sin pedidos cancelados:
+			//- producción: pedidos con partidas en producción o fabricadas, por mes de su fecha de entrega; a tiempo si
+			//  las partidas quedaron terminadas a más tardar ese día (estatus_vencim)
+			//- entregas: pedidos con partidas terminadas, por mes de la terminación; a tiempo si se marcó entregado a más
+			//  tardar un día después del día hábil siguiente a la terminación (fecha_entr_mas1 y ent_tiempo)
+			if ($x['estatus']!='CANCELADO') {
+				if ($x['con_produccion'] && !$x['prometida']) {
+					$sin_fecha_entrega++;
+				}
+				if ($x['con_produccion'] && $x['prometida']) {
+					$mes=date('Y-m', $x['prometida']);
+					if ($mes>=$primer_mes_ind && $mes<=$ultimo_mes) {
+						$i=&self::indicador_mes($indicadores, $mes);
+						$i['prod_pedidos']++;
+						$a_tiempo=false;
+						if (!$x['terminado']) {
+							$i['prod_sin_terminar']++;
+						} elseif (strtotime(date('Y-m-d', $x['terminado']))<=$x['prometida']) {
+							$i['prod_a_tiempo']++;
+							$a_tiempo=true;
+						} else {
+							$i['prod_tarde']++;
+						}
+						unset($i);
+						//Fuera de tiempo, con su justificación (la "Tabla de resultados" de welcome.php). Los que no han
+						//terminado entran solo si su fecha de entrega ya pasó, con los días de retraso hasta hoy.
+						if (!$a_tiempo && ($x['terminado'] || $x['prometida']<$hoy)) {
+							$fin=$x['terminado'] ? strtotime(date('Y-m-d', $x['terminado'])) : $hoy;
+							$prod_fuera[]=array('id'=>$id, 'control'=>$x['control'], 'mes'=>$mes, 'prometida'=>date('Y-m-d', $x['prometida']),
+								'terminado'=>$x['terminado'] ? date('Y-m-d', $x['terminado']) : '', 'dias'=>(int)round(($fin-$x['prometida'])/86400),
+								'comentario'=>$x['coment_vencim']);
+						}
+					}
+				}
+				if ($x['terminado']) {
+					$mes=date('Y-m', $x['terminado']);
+					if ($mes>=$primer_mes_ind) {
+						$dia_term=strtotime(date('Y-m-d', $x['terminado']));
+						//date('N')==5: viernes, el día hábil siguiente es el lunes
+						$mas1=strtotime(date('N', $dia_term)==5 ? '+3 days' : '+1 day', $dia_term);
+						$i=&self::indicador_mes($indicadores, $mes);
+						$i['ent_pedidos']++;
+						$a_tiempo=false;
+						$dia_ent=$x['entregado_ultimo'] ? strtotime(date('Y-m-d', $x['entregado_ultimo'])) : null;
+						if (!$dia_ent) {
+							$i['ent_sin_entregar']++;
+						} elseif (round(($dia_ent-$mas1)/86400)<=1) {
+							$i['ent_a_tiempo']++;
+							$a_tiempo=true;
+						} else {
+							$i['ent_tarde']++;
+						}
+						//Los que no se han entregado entran solo cuando ya se les pasó el plazo
+						if (!$a_tiempo && ($dia_ent || round(($hoy-$mas1)/86400)>1)) {
+							$ent_fuera[]=array('id'=>$id, 'control'=>$x['control'], 'mes'=>$mes, 'terminado'=>date('Y-m-d', $x['terminado']),
+								'entregado'=>$dia_ent ? date('Y-m-d', $dia_ent) : '', 'dias'=>(int)round((($dia_ent ? $dia_ent : $hoy)-$dia_term)/86400),
+								'comentario'=>$x['coment_entrega']);
+						}
+						//welcome.php suma a "a tiempo" los que tienen comentario de justificación (coment_entrega_ind)
+						if ($x['justificado']) {
+							$i['ent_justificados']++;
+						}
+						unset($i);
+					}
+				}
+			}
 			$cobertura['salida']+=$x['salida'] ? 1 : 0;
 			$cobertura['resultado']+=$x['final'] ? 1 : 0;
 			$cobertura['historial']+=$x['movs'] ? 1 : 0;
@@ -551,20 +759,27 @@ Class Flujos_procesos
 				$tipos[$tipo]=array('tipo'=>$tipo, 'pedidos'=>0, 'a_tiempo'=>0, 'retraso'=>0, 'cancelados'=>0, 'abiertos'=>0, 'reprogramados'=>0, 'ciclos'=>array());
 			}
 			self::sumar_grupo($tipos[$tipo], $res, $reprogramado, $horas_ciclo);
+			if (!isset($lugares[$x['lugar']])) {
+				$lugares[$x['lugar']]=array('lugar'=>$x['lugar'], 'pedidos'=>0, 'a_tiempo'=>0, 'retraso'=>0, 'cancelados'=>0, 'abiertos'=>0, 'reprogramados'=>0, 'ciclos'=>array());
+			}
+			self::sumar_grupo($lugares[$x['lugar']], $res, $reprogramado, $horas_ciclo);
 
 			//Pedidos abiertos: en qué etapa están y desde cuándo
 			if (!$cerrado) {
 				if ($x['salida']) {
 					$etapa='Salió, falta marcarlo entregado';
 					$desde=$x['salida'];
-				} elseif ($x['listo'] || $x['fin_produccion']) {
+				} elseif ($x['listo'] || $x['terminado']) {
 					$etapa='Esperando salida';
-					$desde=max((int)$x['listo'], (int)$x['fin_produccion']);
+					$desde=max((int)$x['listo'], (int)$x['terminado']);
 				} elseif ($tiene_op) {
 					$etapa='En producción';
 					$desde=$x['op'] ? $x['op'] : $x['registro'];
-				} else {
+				} elseif ($x['con_produccion']) {
 					$etapa='Esperando OP';
+					$desde=$x['registro'];
+				} else {
+					$etapa='Esperando surtido (sin OP)';
 					$desde=$x['registro'];
 				}
 				$dias=$desde ? max(0, round(($t_ahora-$desde)/86400, 1)) : null;
@@ -627,7 +842,41 @@ Class Flujos_procesos
 		}
 		usort($abiertos, function ($a, $b) { return $b['dias']==$a['dias'] ? 0 : ($b['dias']>$a['dias'] ? 1 : -1); });
 
+		ksort($indicadores);
+		foreach ($lugares as $k => $m) {
+			$lugares[$k]['mediana_dias']=self::mediana_dias($m['ciclos']);
+			unset($lugares[$k]['ciclos']);
+		}
+		$lugares=array_values($lugares);
+		usort($lugares, function ($a, $b) { return $b['pedidos']-$a['pedidos']; });
+		//Listas de fuera de tiempo: los últimos MESES_LISTA_FUERA meses con datos de cada indicador (no los últimos del
+		//calendario, para que una base de QA copiada hace meses también muestre algo); los más recientes primero y,
+		//dentro del mes, los de más días de retraso
+		$recortar=function ($lista, $campo) use ($indicadores) {
+			$ultimo='';
+			foreach ($indicadores as $mes => $i) {
+				if ($i[$campo]>0 && $mes>$ultimo) {
+					$ultimo=$mes;
+				}
+			}
+			if ($ultimo==='') {
+				return array();
+			}
+			$desde=date('Y-m', strtotime('-'.(self::MESES_LISTA_FUERA-1).' months', strtotime($ultimo.'-01')));
+			$lista=array_values(array_filter($lista, function ($p) use ($desde) { return $p['mes']>=$desde; }));
+			usort($lista, function ($a, $b) {
+				return $a['mes']==$b['mes'] ? $b['dias']-$a['dias'] : strcmp($b['mes'], $a['mes']);
+			});
+			return $lista;
+		};
+		$prod_fuera=$recortar($prod_fuera, 'prod_pedidos');
+		$ent_fuera=$recortar($ent_fuera, 'ent_pedidos');
+
 		return array(
+			'indicadores_welcome'=>array('meses'=>array_values($indicadores), 'sin_fecha_entrega'=>$sin_fecha_entrega,
+				'meses_lista'=>self::MESES_LISTA_FUERA, 'prod_fuera_total'=>count($prod_fuera), 'ent_fuera_total'=>count($ent_fuera),
+				'prod_fuera'=>array_slice($prod_fuera, 0, self::MAX_FUERA), 'ent_fuera'=>array_slice($ent_fuera, 0, self::MAX_FUERA)),
+			'lugares'=>$lugares,
 			'dato_mas_reciente'=>$mas_reciente ? date('Y-m-d H:i', $mas_reciente) : null,
 			'dias_antiguo'=>self::DIAS_ANTIGUO,
 			'cobertura'=>$cobertura,
@@ -645,6 +894,16 @@ Class Flujos_procesos
 			'abiertos'=>array('por_etapa'=>array_values($por_etapa), 'antiguos'=>$antiguos, 'total'=>count($abiertos),
 				'lista'=>array_slice($abiertos, 0, self::MAX_ABIERTOS)),
 		);
+	}
+
+	//Fila de un mes de los indicadores de welcome.php (se crea vacía la primera vez)
+	private static function &indicador_mes(&$indicadores, $mes)
+	{
+		if (!isset($indicadores[$mes])) {
+			$indicadores[$mes]=array('mes'=>$mes, 'prod_pedidos'=>0, 'prod_a_tiempo'=>0, 'prod_tarde'=>0, 'prod_sin_terminar'=>0,
+				'ent_pedidos'=>0, 'ent_a_tiempo'=>0, 'ent_tarde'=>0, 'ent_sin_entregar'=>0, 'ent_justificados'=>0);
+		}
+		return $indicadores[$mes];
 	}
 
 	private static function sumar_grupo(&$g, $res, $reprogramado, $horas_ciclo)

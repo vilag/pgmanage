@@ -13,7 +13,15 @@ Módulo `flujos.php` (menú **Flujos del sistema**, solo categoría **developer*
 
 Línea base para optimizar el proceso sin tocarlo. Arma la línea de tiempo de cada pedido guardado en los últimos 24 meses con las fechas que el sistema ya guarda y la resume:
 
-- **Tiempo por etapa**: mediana, 75% y 90% de: captura del pedido, espera de OP, OP a primera salida, surtido sin OP y cierre. Aparte, producción (hasta el último avance o empaque) y espera de salida. También cuenta los pedidos con fechas *fuera de orden*, que no entran en los tiempos.
+- **Tiempo por etapa**: mediana, 75% y 90% de captura del pedido, espera de OP, producción, surtido sin OP y cierre.
+  - Producción y surtido sin OP terminan cuando todas las partidas quedan fabricadas, surtidas, de existencia o canceladas. Es la misma fecha que `fecha_valid_term` de welcome.php.
+  - Aparte se muestran la espera de salida, de la OP a la primera salida y hasta el último avance.
+  - También se cuentan los pedidos con fechas *fuera de orden*, que no entran en los tiempos.
+- **Indicadores de producción y entrega** (sustituyen a welcome.php, que ya no se usa): producción a tiempo y entrega después de terminar, de los últimos 12 meses, con la misma regla de `modelos/Welcome.php` y `calculos_base1.php`. Se calculan directo de las partidas, sin depender de `calculos_base1.php`. Validado contra los valores que guardó ese script en 2024: coinciden, con diferencias de 1 o 2 pedidos por mes.
+  - Debajo, las listas de **pedidos fuera de tiempo** de los últimos 3 meses con datos (la "Tabla de resultados" de welcome.php), con la justificación que se capturó en welcome.php (`coment_vencim` y `coment_entrega_ind`). Ya no hay dónde capturar justificaciones nuevas.
+- **Por año** (toda la historia, como el resumen de welcome.php que llenaba `calculos_ind.php`): pedidos, con partidas terminadas, entregados y cancelados. Cuenta como terminado lo que cumple la regla de hoy o lo que `calculos_base1.php` ya había registrado (`cant_est`), porque muchas partidas de pedidos viejos ya entregados quedaron después como "Apartado".
+- **Por lugar** (el lugar del usuario que capturó el pedido, como en welcome.php) y **productos más pedidos** en pedidos comerciales y de licitación del periodo.
+- Como en welcome.php, **no se cuentan los pedidos de reposición de existencias** (cliente EXISTENCIAS PG, IDs 2509, 2511 y 2512, o tipo Existencias).
 - **Cómo terminan** (estatus_pedido_fab) y sus motivos de retraso y cancelación. También la **entrega contra la fecha prometida**.
 - **Caminos**: los hitos en el orden en que ocurrieron (por ejemplo, avances de producción capturados después de la salida).
 - **Correcciones** (historial_mov): reasignaciones de fecha y cambios de producto después de la OP.
@@ -22,7 +30,7 @@ Línea base para optimizar el proceso sin tocarlo. Arma la línea de tiempo de c
 
 De dónde sale cada fecha está al inicio de `modelos/Flujos_procesos.php`.
 
-Solo **lee** las tablas del negocio. Lo único que escribe es la tabla `dev_proceso`, un JSON por proceso; si un cálculo falla, se conserva el anterior y se muestra el error. Se recalcula en la consolidación nocturna (el resultado aparece en su mensaje si falla) o con el botón **Recalcular**, como máximo una vez por minuto y uno a la vez. Son 7 consultas que recorren cada tabla una vez, agrupando por pedido (menos de 1 segundo con la base de QA). Nunca hace una consulta por pedido, porque las tablas de seguimiento no tienen índice por `idpedido`.
+Solo **lee** las tablas del negocio. Lo único que escribe es la tabla `dev_proceso`, un JSON por proceso; si un cálculo falla, se conserva el anterior y se muestra el error. Se recalcula en la consolidación nocturna (el resultado aparece en su mensaje si falla) o con el botón **Recalcular**, como máximo una vez por minuto y uno a la vez. Son 12 consultas agrupadas (unos 1.5 segundos con la base de QA): las de los pedidos recorren cada tabla desde el primer pedido de la ventana y el resumen por año recorre toda la historia. Nunca hace una consulta por pedido, porque las tablas de seguimiento no tienen índice por `idpedido`.
 
 ## Por qué no sobrecarga el sistema
 

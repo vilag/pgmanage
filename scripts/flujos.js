@@ -837,7 +837,9 @@ function pintar_procesos()
 	var d = p.datos;
 	html += '<p class="nota_procesos">Pedidos guardados desde el <b>' + texto(d.desde) + "</b> (" + d.meses_ventana + " meses): <b>" + d.pedidos + "</b>. "
 		+ "Calculado el " + texto(p.calculado) + " por " + texto(ORIGENES_PROCESOS[p.origen] || p.origen) + (p.login ? " (" + texto(p.login) + ")" : "")
-		+ " en " + texto(d.segundos) + " s. Dato más reciente: " + texto(d.dato_mas_reciente || "—") + ". Horas de Guadalajara.</p>";
+		+ " en " + texto(d.segundos) + " s. Dato más reciente: " + texto(d.dato_mas_reciente || "—") + ". Horas de Guadalajara."
+		+ (d.internos_excluidos ? " No se cuentan " + d.internos_excluidos + " pedidos de reposición de existencias (cliente EXISTENCIAS PG / tipo Existencias), igual que en los indicadores de welcome.php." : "")
+		+ "</p>";
 	if (p.resultado == "error") {
 		html += '<div class="alert alert-danger">El último intento (' + texto(p.intento) + ") falló: " + texto(p.mensaje)
 			+ ". Se muestra el cálculo anterior.</div>";
@@ -859,18 +861,20 @@ function pintar_procesos()
 		+ tarjeta(d.pedidos, "Pedidos")
 		+ tarjeta(duracion(d.ciclo.mediana), "Mediana pedido → entregado")
 		+ tarjeta(duracion(d.ciclo.p90), "9 de cada 10 se entregan antes de")
-		+ tarjeta(pct(a_tiempo, a_tiempo + retraso), "Entregados a tiempo")
+		+ tarjeta(pct(a_tiempo, a_tiempo + retraso), "Marcados entregados a tiempo")
 		+ tarjeta(pct(res.cancelado || 0, d.pedidos), "Cancelados")
 		+ tarjeta(abiertos_total, "Abiertos")
 		+ "</div>";
 
 	html += procesos_etapas(d);
+	html += procesos_indicadores(d);
 	html += procesos_resultados(d, abiertos_total);
 	html += procesos_promesa(d);
 	html += procesos_variantes(d);
 	html += procesos_correcciones(d);
 	html += procesos_abiertos(d);
 	html += procesos_periodos(d);
+	html += procesos_productos(d);
 	html += procesos_cobertura(d);
 	$("#contenido_procesos").html(html);
 }
@@ -906,9 +910,70 @@ function procesos_etapas(d)
 		+ '<th title="La segunda fecha es anterior a la primera">Fuera de orden</th></tr></thead>';
 	return seccion("Tiempo por etapa", "la mitad de los pedidos tarda menos que la mediana; el 90% es el caso lento típico",
 		'<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo">' + encabezado + "<tbody>" + filas(principal) + "</tbody></table></div>"
-		+ '<p class="nota_procesos"><b>Dentro de "OP a primera salida":</b> el último avance de producción se captura muchas veces <b>después</b> de la primera salida '
-		+ "(entregas parciales o captura tardía); esos pedidos aparecen en <i>Fuera de orden</i> de la espera de salida.</p>"
+		+ '<p class="nota_procesos"><b>Otras formas de medir:</b> en muchos pedidos las partidas quedan terminadas <b>después</b> de la primera salida '
+		+ "(el surtido se registra al salir, o hay entregas parciales); esos pedidos aparecen en <i>Fuera de orden</i> de la espera de salida. "
+		+ "Lo mismo pasa con el último avance de producción, que a veces se captura tarde.</p>"
 		+ '<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo">' + encabezado + "<tbody>" + filas(detalle) + "</tbody></table></div>");
+}
+
+//Los dos indicadores de welcome.php, recalculados con su misma regla directo de las partidas
+function procesos_indicadores(d)
+{
+	var ind = d.indicadores_welcome;
+	if (!ind) {
+		return "";
+	}
+	var origen_calculos = '<p class="nota_procesos">Sustituyen a welcome.php, que ya no se usa. Se calculan aquí directo de las partidas, sin depender de '
+		+ "<b>calculos_base1.php</b>" + (d.calculos_base ? " (su última ejecución en esta base fue " + texto(d.calculos_base) + ")" : "") + ". "
+		+ "Los comentarios de justificación que se capturaban en welcome.php se muestran tal como quedaron; ya no hay dónde capturar nuevos.</p>";
+	var fuera_prod = lista_fuera("Producción fuera de tiempo, últimos " + ind.meses_lista + " meses con datos", ind.prod_fuera || [], ind.prod_fuera_total || 0,
+		"<th>Pedido (ID)</th><th>Control</th><th>Mes</th><th>Fecha de entrega</th><th>Partidas terminadas</th><th>Días tarde</th><th>Justificación</th>",
+		function (p) {
+			return "<tr><td>" + p.id + "</td><td>" + texto(p.control) + "</td><td>" + texto(p.mes) + "</td><td>" + texto(p.prometida) + "</td>"
+				+ "<td>" + (p.terminado ? texto(p.terminado) : '<span class="marca_texto marca_suave">sin terminar</span>') + "</td><td>" + p.dias + "</td>"
+				+ "<td>" + (p.comentario ? texto(p.comentario) : "—") + "</td></tr>";
+		});
+	var fuera_ent = lista_fuera("Entregas fuera de tiempo, últimos " + ind.meses_lista + " meses con datos", ind.ent_fuera || [], ind.ent_fuera_total || 0,
+		"<th>Pedido (ID)</th><th>Control</th><th>Mes</th><th>Partidas terminadas</th><th>Entregado</th><th>Días después de terminar</th><th>Justificación</th>",
+		function (p) {
+			return "<tr><td>" + p.id + "</td><td>" + texto(p.control) + "</td><td>" + texto(p.mes) + "</td><td>" + texto(p.terminado) + "</td>"
+				+ "<td>" + (p.entregado ? texto(p.entregado) : '<span class="marca_texto marca_suave">sin entregar</span>') + "</td><td>" + p.dias + "</td>"
+				+ "<td>" + (p.comentario ? texto(p.comentario) : "—") + "</td></tr>";
+		});
+	var t = { prod_pedidos: 0, prod_a_tiempo: 0, prod_tarde: 0, prod_sin_terminar: 0, ent_pedidos: 0, ent_a_tiempo: 0, ent_tarde: 0, ent_sin_entregar: 0, ent_justificados: 0 };
+	var fila = function (m, nombre, negrita) {
+		var abre = negrita ? "<b>" : "", cierra = negrita ? "</b>" : "";
+		return "<tr><td>" + abre + texto(nombre) + cierra + "</td>"
+			+ "<td>" + m.prod_pedidos + "</td><td>" + abre + pct(m.prod_a_tiempo, m.prod_pedidos) + cierra + "</td><td>" + m.prod_tarde + "</td><td>" + m.prod_sin_terminar + "</td>"
+			+ '<td style="border-left: 2px solid #e5e5e5;">' + m.ent_pedidos + "</td><td>" + abre + pct(m.ent_a_tiempo, m.ent_pedidos) + cierra + "</td><td>" + m.ent_tarde + "</td>"
+			+ "<td>" + m.ent_sin_entregar + "</td><td>" + m.ent_justificados + "</td></tr>";
+	};
+	var filas = "";
+	for (var i = 0; i < ind.meses.length; i++) {
+		var m = ind.meses[i];
+		for (var k in t) {
+			t[k] += m[k] || 0;
+		}
+		filas += fila(m, m.mes, false);
+	}
+	if (ind.meses.length) {
+		filas += fila(t, "Total", true);
+	}
+	return seccion("Indicadores de producción y entrega", "los de welcome.php, con su misma regla",
+		origen_calculos
+		+ '<p class="nota_procesos"><b>Producción a tiempo:</b> pedidos con partidas en producción o fabricadas, por mes de su fecha de entrega; '
+		+ "a tiempo si todas sus partidas quedaron terminadas a más tardar ese día. "
+		+ "<b>Entrega después de terminar:</b> pedidos con partidas terminadas, por mes de la terminación; a tiempo si se marcó entregado "
+		+ "a más tardar un día después del día hábil siguiente a la terminación. Como en welcome.php, los que no han terminado o no se han entregado "
+		+ "cuentan como no a tiempo, y no entran los cancelados. welcome.php además suma a \"a tiempo\" los que tienen comentario de justificación; "
+		+ "aquí se muestran aparte."
+		+ (ind.sin_fecha_entrega ? " " + ind.sin_fecha_entrega + " pedido(s) con producción no tienen fecha de entrega y no entran en el de producción." : "") + "</p>"
+		+ '<div style="overflow-x: auto;"><table class="table table-sm tabla_flujo"><thead>'
+		+ '<tr><th></th><th colspan="4">Producción a tiempo</th><th colspan="5" style="border-left: 2px solid #e5e5e5;">Entrega después de terminar</th></tr>'
+		+ "<tr><th>Mes</th><th>Pedidos</th><th>A tiempo</th><th>Tarde</th><th>Sin terminar</th>"
+		+ '<th style="border-left: 2px solid #e5e5e5;">Pedidos</th><th>A tiempo</th><th>Tarde</th><th>Sin entregar</th><th>Con justificación</th></tr></thead><tbody>'
+		+ (filas || '<tr><td colspan="10" class="vacio">Sin datos en el periodo.</td></tr>') + "</tbody></table></div>"
+		+ fuera_prod + fuera_ent);
 }
 
 function procesos_resultados(d, abiertos_total)
@@ -1048,8 +1113,56 @@ function procesos_periodos(d)
 			+ "<th>Con retraso</th><th>Cancelados</th><th>Abiertos</th><th>Mediana pedido → entregado</th></tr></thead><tbody>"
 			+ (h || '<tr><td colspan="7" class="vacio">Sin datos.</td></tr>') + "</tbody></table></div>";
 	};
+	var anios = "";
+	for (var j = 0; j < (d.anios || []).length; j++) {
+		var a = d.anios[j];
+		anios += "<tr><td>" + a.anio + "</td><td>" + a.pedidos + "</td><td>" + a.terminados + " (" + pct(a.terminados, a.pedidos) + ")</td>"
+			+ "<td>" + a.entregados + " (" + pct(a.entregados, a.pedidos) + ")</td><td>" + a.cancelados + " (" + pct(a.cancelados, a.pedidos) + ")</td></tr>";
+	}
 	return seccion("Por mes", "mes en que se guardó el pedido; los meses recientes tienen más abiertos", tabla(d.meses || [], "mes", "Mes"))
-		+ seccion("Por tipo de pedido", "", tabla(d.tipos || [], "tipo", "Tipo"));
+		+ seccion("Por tipo de pedido", "", tabla(d.tipos || [], "tipo", "Tipo"))
+		+ seccion("Por lugar", "lugar del usuario que capturó el pedido (welcome.php los agrupaba así)", tabla(d.lugares || [], "lugar", "Lugar"))
+		+ seccion("Por año", "toda la historia, como el resumen de welcome.php; entregados y cancelados según el estatus del pedido; "
+			+ "terminados también cuenta los que calculos_base1.php ya había registrado",
+			'<table class="table table-sm tabla_flujo" style="max-width: 760px;"><thead><tr><th>Año</th><th>Pedidos</th><th>Con partidas terminadas</th>'
+			+ "<th>Entregados</th><th>Cancelados</th></tr></thead><tbody>" + (anios || '<tr><td colspan="5" class="vacio">Sin datos.</td></tr>') + "</tbody></table>");
+}
+
+function procesos_productos(d)
+{
+	var html = "";
+	var productos = d.productos || {};
+	for (var tipo in productos) {
+		var lista = productos[tipo] || [];
+		var maximo = lista.length ? lista[0].cantidad : 0;
+		var filas = "";
+		for (var i = 0; i < lista.length; i++) {
+			var p = lista[i];
+			filas += '<tr><td class="codigo_ref">' + texto(p.codigo) + "</td><td>" + texto(p.nombre) + '</td><td style="min-width: 220px;">'
+				+ barra(p.cantidad, maximo, Math.round(p.cantidad).toLocaleString("es-MX"), p.nombre + ": " + p.cantidad + " piezas en " + p.pedidos + " pedidos", 150)
+				+ "</td><td>" + p.pedidos + "</td></tr>";
+		}
+		html += '<div class="col-md-6 col-sm-12"><p><b>' + texto(tipo) + '</b></p><div style="overflow-x: auto;"><table class="table table-sm tabla_flujo">'
+			+ "<thead><tr><th>Código</th><th>Producto</th><th>Piezas</th><th>Pedidos</th></tr></thead><tbody>"
+			+ (filas || '<tr><td colspan="4" class="vacio">Sin pedidos de este tipo.</td></tr>') + "</tbody></table></div></div>";
+	}
+	return html ? seccion("Productos más pedidos", "pedidos comerciales y de licitación de los últimos " + d.meses_ventana + " meses, sin cancelados", '<div class="row">' + html + "</div>") : "";
+}
+
+//Pedidos fuera de tiempo de un indicador, con la justificación que se capturaba en welcome.php
+function lista_fuera(titulo, lista, total, columnas, fila)
+{
+	if (!total) {
+		return "";
+	}
+	var filas = "";
+	for (var i = 0; i < lista.length; i++) {
+		filas += fila(lista[i]);
+	}
+	return '<details style="margin-bottom: 8px;"><summary class="nota_procesos" style="cursor: pointer;"><b>' + texto(titulo) + "</b> (" + total
+		+ (total > lista.length ? ", se muestran " + lista.length : "") + ")</summary>"
+		+ '<div style="overflow-x: auto; max-height: 420px;"><table class="table table-sm tabla_flujo"><thead><tr>' + columnas + "</tr></thead><tbody>"
+		+ filas + "</tbody></table></div></details>";
 }
 
 function procesos_cobertura(d)
@@ -1058,6 +1171,7 @@ function procesos_cobertura(d)
 	return seccion("Calidad de los datos", "porcentaje de pedidos que tienen cada dato; lo que falta no entra en los tiempos",
 		tarjeta(pct(c.op, d.pedidos), "Con OP")
 		+ tarjeta(pct(c.avance, d.pedidos), "Con avance de producción")
+		+ tarjeta(pct(c.terminado, d.pedidos), "Con partidas terminadas")
 		+ tarjeta(pct(c.salida, d.pedidos), "Con salida de almacén")
 		+ tarjeta(pct(c.resultado, d.pedidos), "Con estado final")
 		+ tarjeta(pct(c.prometida, d.pedidos), "Con fecha de entrega")

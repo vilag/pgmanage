@@ -35,6 +35,7 @@ Class PedidoCaptura
 	const MAX_LINEAS=200;
 	const MAX_CANTIDAD=1000000;
 	const MAX_CLIENTES=40;
+	const MAX_HISTORIAL=10;
 	const SEGUNDOS_CANDADO=10;
 
 	public static $tipos=array(1=>'Comercial', 2=>'Licitación', 3=>'Muestras', 4=>'Existencias');
@@ -267,6 +268,55 @@ Class PedidoCaptura
 			'telefono'=>(string)$f['telefono'], 'email'=>(string)$f['email'], 'calle'=>(string)$f['calle'], 'numero_ext'=>(string)$f['numero'],
 			'interior'=>(string)$f['interior'], 'colonia'=>(string)$f['colonia'], 'ciudad'=>(string)$f['municipio'], 'estado'=>(string)$f['estado'],
 			'cp'=>(string)$f['cp'], 'lugar'=>(string)$f['lugar'], 'facturacion'=>$facturacion, 'entregas'=>$entregas);
+	}
+
+	//Pedidos anteriores de un cliente (los más recientes primero) con sus productos, para repetirlos en la captura.
+	//Cada línea trae el producto del catálogo (productos_clasif) que le corresponde hoy; 0 si ya no hay uno activo.
+	//La descripción y la nota se devuelven solo si la línea las tenía personalizadas.
+	public function historial($idcliente)
+	{
+		$idcliente=(int)$idcliente;
+		if ($idcliente<=0) {
+			return array();
+		}
+		$pedidos=$this->filas("SELECT idpg_pedidos, no_pedido, no_control, fecha_pedido, tipo, estatus FROM pg_pedidos
+			WHERE idcliente=? AND estatus2=1 ORDER BY idpg_pedidos DESC LIMIT ".self::MAX_HISTORIAL, 'i', array($idcliente));
+		if (!$pedidos) {
+			return array();
+		}
+		$ids=array();
+		foreach ($pedidos as $p) {
+			$ids[]=(int)$p['idpg_pedidos'];
+		}
+		$marcas=implode(',', array_fill(0, count($ids), '?'));
+		$filas=$this->filas("SELECT d.idpg_pedidos, d.cantidad, d.codigo, d.descripcion, d.observacion, IFNULL(pc.idproductos_clasif, 0) AS idclasif,
+				IFNULL(pc.descripcion, '') AS desc_catalogo, IFNULL(pr.nombre, '') AS nombre_producto
+			FROM pg_detalle_pedidos d
+			LEFT JOIN productos_clasif pc ON pc.idproductos=d.idproducto AND d.idproducto>0 AND pc.estatus=1
+			LEFT JOIN productos pr ON pr.idproducto=d.idproducto
+			WHERE d.idpg_pedidos IN (".$marcas.") ORDER BY d.idpg_pedidos, d.idpg_detalle_pedidos", str_repeat('i', count($ids)), $ids);
+		$lineas=array();
+		foreach ($filas as $f) {
+			$descripcion=trim((string)$f['descripcion']);
+			//Personalizada: distinta del nombre del catálogo y del producto (sin contar mayúsculas ni espacios)
+			$propia=$descripcion!=='' && self::comparable($descripcion)!==self::comparable($f['desc_catalogo'])
+				&& self::comparable($descripcion)!==self::comparable($f['nombre_producto']);
+			$lineas[(int)$f['idpg_pedidos']][]=array('id'=>(int)$f['idclasif'], 'codigo'=>trim((string)$f['codigo']), 'cantidad'=>max(0, (int)$f['cantidad']),
+				'nombre'=>$descripcion!=='' ? $descripcion : trim((string)$f['desc_catalogo']), 'descripcion'=>$propia ? mb_substr($descripcion, 0, 2000) : '',
+				'observacion'=>mb_substr(trim((string)$f['observacion']), 0, 2000));
+		}
+		$r=array();
+		foreach ($pedidos as $p) {
+			$id=(int)$p['idpg_pedidos'];
+			$r[]=array('id'=>$id, 'no_pedido'=>(string)$p['no_pedido'], 'no_control'=>(string)$p['no_control'], 'fecha'=>substr((string)$p['fecha_pedido'], 0, 10),
+				'tipo'=>(int)$p['tipo'], 'estatus'=>trim((string)$p['estatus']), 'lineas'=>isset($lineas[$id]) ? $lineas[$id] : array());
+		}
+		return $r;
+	}
+
+	private static function comparable($texto)
+	{
+		return mb_strtoupper(preg_replace('/\s+/u', ' ', trim((string)$texto)), 'UTF-8');
 	}
 
 	// ------------------------------------------------------------------ guardar

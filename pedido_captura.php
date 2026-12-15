@@ -181,9 +181,53 @@ if ($pc_permitido)
           #pc .pc-filtros select.activo { border-color: var(--pc-verde); background: #F2FBF9; }
           #pc .pc-resultados { max-height: 320px; overflow-y: auto; }
 
-          /* Buscador y lista del pedido: apilados; en dos columnas cuando el paso tiene espacio */
+          /* Familias y buscador: las familias en una fila que se desplaza; a la izquierda en lista cuando hay espacio */
           #pc .pc-prod { container-type: inline-size; }
-          #pc .pc-prod-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+          #pc .pc-prod-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+          #pc .pc-familias { min-width: 0; }
+          #pc .pc-familias-tit { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--pc-suave); font-weight: 700; margin-bottom: 6px; }
+          #pc .pc-familias-lista { position: relative; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+          #pc .pc-familia { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #CBD3DB; background: #fff; border-radius: 16px; padding: 5px 12px; font-size: 12px; color: var(--pc-texto); cursor: pointer; white-space: nowrap; text-align: left; }
+          #pc .pc-familia:hover { border-color: var(--pc-azul); }
+          #pc .pc-familia .n { font-size: 11px; color: var(--pc-suave); font-variant-numeric: tabular-nums; }
+          #pc .pc-familia.vacia { color: #A3B1BE; }
+          #pc .pc-familia.activa { background: var(--pc-azul); border-color: var(--pc-azul); color: #fff; font-weight: 600; }
+          #pc .pc-familia.activa .n { color: #C9D5E0; }
+          @container (min-width: 720px) {
+            #pc .pc-prod-grid { grid-template-columns: 210px minmax(0, 1fr); gap: 18px; align-items: start; }
+            #pc .pc-familias { border: 1px solid var(--pc-borde); border-radius: var(--pc-radio); padding: 10px 8px; background: #fff; }
+            #pc .pc-familias-tit { padding: 0 6px; }
+            #pc .pc-familias-lista { flex-direction: column; gap: 1px; overflow-x: visible; overflow-y: auto; max-height: calc(100vh - 300px); padding-bottom: 0; }
+            #pc .pc-familia { width: 100%; justify-content: space-between; border: 0; border-radius: 7px; padding: 8px 10px; font-size: 13px; white-space: normal; }
+            #pc .pc-familia:hover:not(.activa) { background: var(--pc-fondo); }
+            #pc .pc-resultados { max-height: calc(100vh - 400px); min-height: 260px; }
+          }
+
+          /* Copiar productos de un pedido anterior */
+          #pc .pc-hist { border: 1px solid var(--pc-borde); border-radius: var(--pc-radio); margin-bottom: 14px; background: #fff; }
+          #pc .pc-hist-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; border: 0; background: var(--pc-fondo); padding: 10px 14px; text-align: left; cursor: pointer; border-radius: var(--pc-radio); color: var(--pc-azul); }
+          #pc .pc-hist-cab[aria-expanded="true"] { border-radius: var(--pc-radio) var(--pc-radio) 0 0; border-bottom: 1px solid var(--pc-borde); }
+          #pc .pc-hist-tit { font-weight: 700; font-size: 13px; }
+          #pc .pc-hist-cab small { color: var(--pc-suave); flex: 1 1 auto; font-size: 12px; }
+          #pc .pc-hist-cuerpo { padding: 10px 12px; max-height: 380px; overflow-y: auto; }
+          #pc .pc-hist-ped { border: 1px solid var(--pc-borde); border-radius: 8px; margin-bottom: 8px; }
+          #pc .pc-hist-ped.abierto { border-color: #C6D5E4; }
+          #pc .pc-hist-fila { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+          #pc .pc-hist-ver { flex: 1 1 auto; min-width: 0; display: flex; gap: 8px; align-items: flex-start; border: 0; background: none; text-align: left; cursor: pointer; padding: 0; color: var(--pc-texto); }
+          #pc .pc-hist-ver .fa { width: 10px; margin-top: 3px; color: var(--pc-suave); }
+          #pc .pc-hist-ver .principal { min-width: 0; }
+          #pc .pc-hist-ver b { color: var(--pc-azul); display: block; }
+          #pc .pc-hist-ver .meta { color: var(--pc-suave); font-size: 12px; display: block; }
+          #pc .pc-hist-fila .pc-btn { flex: 0 0 auto; padding: 6px 12px; }
+          #pc .pc-hist-lineas { list-style: none; margin: 0; padding: 0 10px 6px 28px; }
+          #pc .pc-hist-lineas li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px dashed var(--pc-borde); font-size: 12px; }
+          #pc .pc-hist-lineas .cant { min-width: 34px; text-align: right; font-weight: 700; color: var(--pc-azul); }
+          #pc .pc-hist-lineas .principal { flex: 1 1 auto; min-width: 0; }
+          #pc .pc-hist-lineas .nombre { display: block; overflow-wrap: anywhere; color: var(--pc-texto); }
+          #pc .pc-hist-lineas .meta { color: var(--pc-suave); overflow-wrap: anywhere; }
+          #pc .pc-hist-lineas .pc-chip { margin: 0; white-space: nowrap; }
+          #pc .pc-hist-lineas li.inactivo .nombre { color: var(--pc-suave); }
+          #pc .pc-hist .pc-vacio { padding: 16px 10px; }
           #pc .pc-ultimo { display: flex; align-items: center; gap: 10px; height: 56px; margin-top: 8px; padding: 0 12px; border-radius: 8px; border: 1px dashed #D5DCE3; color: var(--pc-suave); font-size: 12px; line-height: 1.35; overflow: hidden; }
           #pc .pc-ultimo.lleno { border: 1px solid #BFE9DF; background: #F2FBF9; color: var(--pc-texto); }
           #pc .pc-ultimo-ico { width: 28px; height: 28px; border-radius: 50%; background: var(--pc-verde); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; }
@@ -226,17 +270,26 @@ if ($pc_permitido)
           #pc .pc-linea-campo label { display: block; font-size: 11px; font-weight: 600; color: var(--pc-texto); margin-bottom: 4px; }
           #pc .pc-linea-campo label small { font-weight: 400; color: var(--pc-suave); }
           #pc .pc-linea-campo textarea { min-height: 64px; font-size: 12px; line-height: 1.4; }
-          @container (min-width: 820px) {
-            /* Las dos columnas miden lo mismo: manda la del buscador y la lista se desplaza por dentro.
-               contain: size hace que el contenido de la lista no estire el renglón. */
-            #pc .pc-prod-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: stretch; }
-            #pc .pc-resultados { max-height: calc(100vh - 430px); min-height: 220px; }
-            #pc .pc-carrito { display: flex; flex-direction: column; contain: size; }
-            #pc .pc-carrito-cab, #pc .pc-carrito-pie { flex: 0 0 auto; }
-            #pc .pc-carrito-cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-            #pc .pc-ultimo-cant, #pc .pc-ultimo-ver { display: none; }
-            /* En la columna angosta, descripción y nota van una sobre otra */
-            #pc .pc-linea-extra { grid-template-columns: minmax(0, 1fr); }
+
+          /* Ventana «Productos del pedido» */
+          body.pc-modal-abierto { overflow: hidden; }
+          /* Con la ventana abierta los avisos (Deshacer) van abajo, para no tapar el botón de cerrar */
+          body.pc-modal-abierto #pc-avisos { top: auto; bottom: 76px; }
+          #pc .pc-modal { position: fixed; inset: 0; z-index: 10030; background: rgba(42,63,84,.55); display: flex; align-items: flex-start; justify-content: center; padding: 40px 12px; }
+          #pc .pc-modal-caja:focus { outline: 0; }
+          #pc .pc-modal-caja { width: min(780px, 100%); max-height: calc(100vh - 80px); background: #fff; border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.25); display: flex; flex-direction: column; overflow: hidden; }
+          #pc .pc-modal .pc-carrito { border: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+          #pc .pc-modal .pc-carrito-cab, #pc .pc-modal .pc-carrito-pie { flex: 0 0 auto; }
+          #pc .pc-modal .pc-carrito-cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+          #pc .pc-modal .pc-carrito-tit { color: #fff; font-size: 15px; }
+          #pc .pc-modal-cerrar { order: 3; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: #fff; font-size: 18px; cursor: pointer; }
+          #pc .pc-modal-cerrar:hover { background: rgba(255,255,255,.12); }
+          #pc .pc-modal .pc-carrito-tot { margin-left: auto; }
+          #pc .pc-modal-pie { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--pc-borde); background: #fff; }
+          @media (max-width: 640px) {
+            #pc .pc-modal { padding: 0; }
+            #pc .pc-modal-caja { max-height: none; height: 100%; border-radius: 0; }
+            #pc .pc-modal-pie .pc-btn { flex: 1 1 auto; }
           }
           #pc .pc-codigo { font-family: Consolas, Menlo, monospace; font-size: 12px; color: var(--pc-suave); }
           #pc .pc-precio { font-weight: 600; white-space: nowrap; }
@@ -324,13 +377,51 @@ if ($pc_permitido)
           #pc .pc-totales div { display: flex; justify-content: space-between; padding: 2px 0; }
           #pc .pc-totales .total { font-size: 16px; font-weight: 700; color: var(--pc-azul); border-top: 1px solid var(--pc-borde); margin-top: 6px; padding-top: 7px; }
           #pc .pc-totales small { color: var(--pc-suave); display: block; margin-top: 6px; font-size: 11px; }
-          #pc .pc-check { list-style: none; padding: 0; margin: 14px 0; }
-          #pc .pc-check li { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px; }
-          #pc .pc-check li button { border: 0; background: none; padding: 0; color: inherit; cursor: pointer; text-align: left; }
-          #pc .pc-check li button:hover { text-decoration: underline; }
-          #pc .pc-check .fa-check-circle { color: var(--pc-verde); }
-          #pc .pc-check .fa-circle-o { color: #B8C3CE; }
-          #pc .pc-check .fa-exclamation-circle { color: var(--pc-ambar); }
+          @media (min-width: 1101px) {
+            /* Al lado del paso: si el resumen es más alto que la pantalla, se desplaza por dentro y Guardar queda al alcance */
+            #pc .pc-resumen { max-height: calc(100vh - 86px); overflow-y: auto; scrollbar-width: thin; }
+            #pc .pc-nav .pc-ir-resumen { display: none; }
+          }
+          #pc .pc-res-prod-cab { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0 6px; font-size: 12px; }
+          #pc .pc-res-prod-cab span:first-child { color: var(--pc-suave); }
+          #pc .pc-res-prod-cab span:last-child { font-weight: 600; }
+          #pc .pc-res-prod { list-style: none; margin: 0 0 8px; padding: 0; border: 1px solid var(--pc-borde); border-radius: 8px; max-height: min(260px, 30vh); overflow-y: auto; scrollbar-width: thin; }
+          #pc .pc-res-prod li + li { border-top: 1px solid var(--pc-borde); }
+          #pc .pc-res-prod button { display: flex; gap: 8px; align-items: flex-start; width: 100%; border: 0; background: #fff; padding: 7px 10px; text-align: left; cursor: pointer; font-size: 12px; color: var(--pc-texto); line-height: 1.35; }
+          #pc .pc-res-prod button:hover { background: #F2FBF9; }
+          #pc .pc-res-prod button.mal { background: #FDF3F2; }
+          #pc .pc-res-prod .cant { flex: 0 0 auto; min-width: 26px; font-weight: 700; color: var(--pc-azul); text-align: right; }
+          #pc .pc-res-prod .principal { flex: 1 1 auto; min-width: 0; }
+          #pc .pc-res-prod .nombre { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--pc-azul); }
+          #pc .pc-res-prod .pc-codigo { font-size: 11px; }
+          #pc .pc-res-prod .imp { flex: 0 0 auto; white-space: nowrap; font-weight: 600; }
+          #pc .pc-btn-bloque { width: 100%; }
+          #pc .pc-res-falta { margin-top: 12px; border: 1px solid #F3DDB4; background: #FFF8EC; border-radius: 8px; padding: 10px 12px; font-size: 12px; }
+          #pc .pc-res-falta .tit { font-weight: 700; color: #A0670E; margin-bottom: 4px; }
+          #pc .pc-res-falta ul { list-style: none; margin: 0; padding: 0; }
+          #pc .pc-res-falta li button { border: 0; background: none; padding: 3px 0; text-align: left; color: var(--pc-texto); cursor: pointer; font-size: 12px; line-height: 1.4; }
+          #pc .pc-res-falta li button:hover { text-decoration: underline; }
+          #pc .pc-res-falta li b { color: var(--pc-azul); }
+          #pc .pc-res-falta li.mas { color: var(--pc-suave); padding-top: 3px; }
+          #pc .pc-res-listo { margin-top: 12px; border: 1px solid #BFE9DF; background: #F2FBF9; color: #12866F; border-radius: 8px; padding: 10px 12px; font-weight: 600; font-size: 12px; }
+          #pc #pc_guardar { margin-top: 12px; }
+          #pc .pc-btn-pri.pc-btn-apagado { background: #9FD9CD; }
+          #pc .pc-btn-pri.pc-btn-apagado:hover { background: #8CCFC1; }
+          #pc .pc-res-imprimir { margin-top: 4px; }
+          #pc .pc-res-nota { font-size: 11px; color: var(--pc-suave); text-align: center; margin: 6px 0 0; }
+          #pc .pc-nav { flex-wrap: wrap; }
+          #pc .pc-nav-listo { color: #12866F; font-weight: 600; font-size: 12px; }
+          #pc .pc-nav .pc-ir-resumen { flex: 1 1 100%; order: 5; }
+
+          /* Entrega: datos obligatorios resaltados */
+          #pc .pc-req-nota { font-size: 12px; color: var(--pc-suave); margin: -8px 0 14px; }
+          #pc .pc-req-nota .req, #pc .pc-req-tit .req { color: var(--pc-rojo); }
+          #pc .pc-req-tit { font-size: 14px; font-weight: 700; color: var(--pc-azul); margin: 0 0 8px; }
+          #pc .pc-req-tit.pc-invalido-txt { color: var(--pc-rojo); }
+          #pc .pc-dirs.pc-invalido { border: 1px solid; border-radius: var(--pc-radio); padding: 6px; }
+          #pc .pc-req-grande { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--pc-borde); border-left: 3px solid var(--pc-azul); border-radius: 8px; background: #FBFCFD; }
+          #pc .pc-req-grande.falta { border-color: #F1C4C2; border-left-color: var(--pc-rojo); background: #FDF3F2; }
+          #pc .pc-req-grande .pc-segmentos button { padding: 10px 18px; font-size: 14px; }
 
           /* Revisar */
           #pc .pc-rev { border: 1px solid var(--pc-borde); border-radius: var(--pc-radio); margin-bottom: 12px; }
@@ -371,6 +462,103 @@ if ($pc_permitido)
             #pc .pc-numeros { display: flex; }
             #pc .pc-numeros div { min-width: 0; flex: 1 1 110px; padding: 10px 12px; }
             #pc .pc-numeros b { font-size: 20px; }
+            #pc .pc-req-grande { padding: 10px; }
+            #pc .pc-req-grande .pc-segmentos button { padding: 9px 10px; }
+            #pc .pc-hist-cab { padding: 10px 12px; }
+            #pc .pc-hist-cuerpo { padding: 8px; }
+            #pc .pc-hist-fila { flex-wrap: wrap; }
+            #pc .pc-hist-fila .pc-btn { flex: 1 1 100%; }
+            #pc .pc-hist-lineas { padding-left: 10px; }
+            #pc .pc-hist-lineas li { flex-wrap: wrap; gap: 4px 8px; }
+            #pc .pc-hist-lineas li .principal { flex-basis: calc(100% - 50px); }
+          }
+
+          /* Modo práctica */
+          #pc .pc-banda.practica { background: #FFF4E0; border: 1px solid #F3C77B; }
+          #pc .pc-banda.practica > .fa { color: #A0670E; }
+          #pc .pc-chip-practica { display: none; vertical-align: middle; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; background: var(--pc-ambar); color: #fff; border-radius: 12px; padding: 3px 10px; margin-left: 6px; }
+          #pc.pc-en-practica .pc-chip-practica { display: inline-block; }
+          #pc.pc-en-practica #pc_main { box-shadow: inset 0 3px 0 var(--pc-ambar); }
+          #pc .pc-res-practica { color: #A0670E; font-weight: 600; }
+
+          /* Guía paso a paso (scripts/pedido_captura_guia.js): la capa va directo en <body> */
+          .pcg-capa { position: fixed; inset: 0; z-index: 10044; pointer-events: none; font-size: 13px; line-height: 1.45; }
+          .pcg-capa *, .pcg-capa *::before, .pcg-capa *::after { box-sizing: border-box; }
+          /* Los cuatro bloqueos cubren todo menos lo resaltado: oscurecen y evitan clics fuera de él */
+          .pcg-bloqueo { position: fixed; pointer-events: auto; background: rgba(19,31,43,.58); }
+          .pcg-hoyo { position: fixed; border-radius: 8px; box-shadow: 0 0 0 4px rgba(26,187,156,.35); outline: 3px solid #1ABB9C; outline-offset: 0; pointer-events: none; }
+          .pcg-hoyo.sin { outline: 0; }
+          .pcg-globo { position: fixed; pointer-events: auto; width: 350px; max-width: calc(100vw - 16px); background: #2A3F54; color: #DDE6EE; border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.35); padding: 18px 18px 14px; }
+          .pcg-globo h3 { color: #fff; font-size: 17px; font-weight: 700; margin: 0 0 8px; padding-right: 24px; }
+          .pcg-globo p { margin: 0 0 8px; }
+          .pcg-globo b { color: #fff; }
+          .pcg-ico { width: 46px; height: 46px; border-radius: 50%; background: rgba(26,187,156,.16); color: #1ABB9C; display: flex; align-items: center; justify-content: center; font-size: 21px; margin-bottom: 10px; }
+          .pcg-cerrar { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 7px; background: transparent; color: #C9D5E0; font-size: 16px; cursor: pointer; }
+          .pcg-cerrar:hover { background: rgba(255,255,255,.1); color: #fff; }
+          .pcg-nota { font-size: 12px; color: #BFEBDF; }
+          .pcg-accion { background: rgba(255,255,255,.07); border-left: 3px solid var(--pcg-ambar, #E9A23B); border-radius: 0 8px 8px 0; padding: 9px 12px; margin: 12px 0 2px; color: #fff; }
+          .pcg-accion .tit { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: #F3C77B; font-weight: 700; margin-bottom: 3px; }
+          .pcg-accion.hecha { border-left-color: #1ABB9C; background: rgba(26,187,156,.15); }
+          .pcg-accion.hecha .tit { color: #1ABB9C; }
+          .pcg-hacer { display: inline-block; margin-top: 6px; padding: 0; border: 0; background: none; color: #9FD9CD; text-decoration: underline; font-size: 12px; cursor: pointer; }
+          .pcg-hacer:hover { color: #fff; }
+          .pcg-pie { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+          .pcg-cuenta { margin-right: auto; font-size: 11px; color: #A9B8C6; }
+          .pcg-btn { border-radius: 7px; border: 1px solid transparent; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+          .pcg-btn.pri { background: #fff; color: #2A3F54; }
+          .pcg-btn.pri:hover:not(:disabled) { background: #E3F7F2; }
+          .pcg-btn.pri:disabled { opacity: .45; cursor: not-allowed; }
+          .pcg-btn.sec { background: transparent; color: #fff; border-color: rgba(255,255,255,.35); }
+          .pcg-btn.sec:hover { border-color: #fff; }
+          .pcg-btn:focus-visible, .pcg-cerrar:focus-visible, .pcg-hacer:focus-visible { outline: 2px solid #1ABB9C; outline-offset: 2px; }
+          .pcg-barra { height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); margin-top: 12px; overflow: hidden; }
+          .pcg-barra div { height: 100%; background: #1ABB9C; }
+          .pcg-flecha { display: none; position: absolute; width: 14px; height: 14px; background: #2A3F54; transform: rotate(45deg); }
+          .pcg-flecha.izq { display: block; left: -7px; }
+          .pcg-flecha.der { display: block; right: -7px; }
+          .pcg-flecha.arr { display: block; top: -7px; }
+          .pcg-flecha.aba { display: block; bottom: -7px; }
+          .pcg-globo.sacude { animation: pcgSacude .35s; }
+          @keyframes pcgSacude { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+          @media (max-width: 639px) {
+            body.pcg-activa { padding-bottom: 50vh; }
+            .pcg-globo { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 46vh; overflow-y: auto; padding: 14px 14px 12px; }
+            /* Sin nada resaltado (bienvenida y final) puede usar toda la altura */
+            .pcg-globo.centrado { max-height: calc(100vh - 16px); }
+            /* Si el texto no cabe, los botones quedan siempre a la vista */
+            .pcg-pie { position: sticky; bottom: -12px; z-index: 1; background: #2A3F54; margin-top: 8px; padding: 8px 0 12px; }
+            .pcg-barra { margin-top: 0; }
+            .pcg-ico { width: 36px; height: 36px; font-size: 16px; margin-bottom: 6px; }
+            .pcg-globo h3 { font-size: 15px; }
+            .pcg-flecha { display: none !important; }
+            .pcg-btn { padding: 8px 12px; }
+          }
+
+          /* Vista previa para imprimir: el script la pone directo en <body>; al imprimir con la clase pc-imprime
+             solo sale esa hoja */
+          #pc_impresion { display: none; }
+          @media print {
+            @page { margin: 14mm 12mm; }
+            body.pc-imprime { background: #fff !important; }
+            body.pc-imprime > * { display: none !important; }
+            body.pc-imprime > #pc_impresion { display: block !important; }
+            #pc_impresion { font: 10.5pt/1.35 Arial, Helvetica, sans-serif; color: #000; }
+            #pc_impresion .marca { display: inline-block; border: 2px solid #000; padding: 2px 8px; font-weight: 700; letter-spacing: .08em; font-size: 9pt; }
+            #pc_impresion h1 { font-size: 17pt; margin: 6px 0 2px; color: #000; }
+            #pc_impresion h2 { font-size: 11.5pt; margin: 14px 0 4px; padding-bottom: 2px; border-bottom: 1px solid #888; color: #000; break-after: avoid; page-break-after: avoid; }
+            #pc_impresion .sub { font-size: 9pt; color: #333; margin: 2px 0; }
+            #pc_impresion table { width: 100%; border-collapse: collapse; }
+            #pc_impresion table.datos th { text-align: left; width: 26%; font-weight: 600; padding: 2px 8px 2px 0; vertical-align: top; }
+            #pc_impresion table.datos td { padding: 2px 0; vertical-align: top; }
+            #pc_impresion table.prod th, #pc_impresion table.prod td { border: 1px solid #999; padding: 4px 6px; vertical-align: top; font-size: 9.5pt; text-align: left; }
+            #pc_impresion table.prod thead { display: table-header-group; }
+            #pc_impresion tr { break-inside: avoid; page-break-inside: avoid; }
+            #pc_impresion .num { text-align: right !important; white-space: nowrap; }
+            #pc_impresion .nota { font-size: 8.5pt; color: #333; }
+            #pc_impresion tfoot td { font-weight: 600; }
+            #pc_impresion tfoot .total td { font-weight: 700; font-size: 10.5pt; }
+            #pc_impresion .obs { white-space: pre-wrap; margin: 0; }
+            #pc_impresion ul { margin: 0; padding-left: 18px; }
           }
         </style>
 
@@ -382,11 +570,12 @@ if ($pc_permitido)
 
             <div class="pc-top">
               <div>
-                <h1>Nuevo pedido</h1>
+                <h1>Nuevo pedido <span class="pc-chip-practica">Práctica</span></h1>
                 <p class="pc-sub" id="pc_sub">Complete los pasos; puede regresar a cualquiera antes de guardar.</p>
               </div>
               <div class="pc-top-acc">
                 <span class="pc-borrador" id="pc_borrador" aria-live="polite"></span>
+                <button type="button" class="pc-btn pc-btn-sec" id="pc_guia" disabled><i class="fa fa-graduation-cap"></i> Guía paso a paso</button>
                 <button type="button" class="pc-btn pc-btn-txt peligro" id="pc_descartar" hidden><i class="fa fa-trash-o"></i> Descartar</button>
                 <a class="pc-link" href="sale_product.php">Usar la captura anterior</a>
               </div>
@@ -399,6 +588,14 @@ if ($pc_permitido)
                 el <a href="panel_admin.php">Panel de administración</a>, pestaña Pedidos. Los pedidos que guarde aquí sí son reales.</div>
             </div>
 <?php } ?>
+
+            <div class="pc-banda practica" id="pc_practica" hidden>
+              <i class="fa fa-graduation-cap"></i>
+              <div class="pc-banda-txt"><b>Modo práctica.</b> Nada de lo que capture aquí se guarda: el botón Guardar no envía el pedido.
+                Al salir regresa a lo que tenía antes de la práctica.</div>
+              <button type="button" class="pc-btn pc-btn-sec" id="pc_practica_guia"><i class="fa fa-map-signs"></i> Ver la guía</button>
+              <button type="button" class="pc-btn pc-btn-osc" id="pc_practica_salir">Salir de la práctica</button>
+            </div>
 
             <div class="pc-banda info" id="pc_restaurar" hidden>
               <i class="fa fa-history"></i>
@@ -419,6 +616,7 @@ if ($pc_permitido)
                 <div class="pc-nav" id="pc_nav" hidden>
                   <button type="button" class="pc-btn pc-btn-sec" id="pc_atras"><i class="fa fa-arrow-left"></i> Atrás</button>
                   <button type="button" class="pc-btn pc-btn-pri" id="pc_siguiente">Siguiente <i class="fa fa-arrow-right"></i></button>
+                  <button type="button" class="pc-btn pc-btn-txt pc-ir-resumen" id="pc_ir_resumen">Ver resumen y guardar <i class="fa fa-arrow-down"></i></button>
                 </div>
               </div>
 
@@ -433,6 +631,18 @@ if ($pc_permitido)
                 <div class="pc-barra" id="pc_velo_barra" hidden><div></div></div>
               </div>
             </div>
+
+            <div class="pc-modal" id="pc_modal" hidden>
+              <div class="pc-modal-caja" role="dialog" aria-modal="true" aria-labelledby="pc_modal_tit" tabindex="-1">
+                <section class="pc-carrito" id="pc_modal_lineas"></section>
+                <div class="pc-modal-pie">
+                  <button type="button" class="pc-btn pc-btn-sec" id="pc_modal_agregar"><i class="fa fa-plus"></i> Agregar más productos</button>
+                  <button type="button" class="pc-btn pc-btn-pri" id="pc_modal_listo"><i class="fa fa-check"></i> Listo</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="pc_impresion" aria-hidden="true"></div>
           </div>
           <div id="pc-avisos" aria-live="assertive"></div>
         </div>
@@ -452,6 +662,7 @@ if ($pc_permitido)
     <!-- Custom Theme Scripts -->
     <script src="build/js/custom.min.js"></script>
     <script type="text/javascript" src="scripts/pedido_captura.js?v=<?php echo (int)@filemtime(__DIR__.'/scripts/pedido_captura.js'); ?>"></script>
+    <script type="text/javascript" src="scripts/pedido_captura_guia.js?v=<?php echo (int)@filemtime(__DIR__.'/scripts/pedido_captura_guia.js'); ?>"></script>
 
   </body>
 </html>

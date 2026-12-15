@@ -7,7 +7,7 @@
 // - El usuario y su lugar se leen de la base, nunca del navegador.
 // - Los errores internos no se muestran: se registran en el log del servidor.
 //
-//Operaciones: iniciar, catalogo, clientes, cliente, guardar.
+//Operaciones: iniciar, catalogo, clientes, cliente, historial, practica, guardar.
 session_start();
 require_once "../modelos/PedidoCaptura.php";
 require_once "../config/seguridad.php";
@@ -77,9 +77,9 @@ try {
 		captura_responder(array('ok'=>false, 'message'=>'Su usuario no está activo.'), 403);
 	}
 
-	//Solo guardar usa la sesión después (para no guardar dos veces el mismo pedido); las demás la liberan ya para no
-	//detener otras pestañas del mismo usuario
-	if ($op!='guardar') {
+	//Solo guardar y practica usan la sesión después (no guardar dos veces el mismo pedido; claves de práctica); las
+	//demás la liberan ya para no detener otras pestañas del mismo usuario
+	if ($op!='guardar' && $op!='practica') {
 		session_write_close();
 	}
 
@@ -104,6 +104,35 @@ try {
 			captura_responder(array('ok'=>true, 'cliente'=>$modelo->cliente((int)captura_post('id'))));
 			break;
 
+		case 'historial':
+			//Pedidos anteriores para repetir sus productos: los del cliente elegido, o los de existencias (solo Fábrica)
+			if (captura_post('existencias')==='1') {
+				if (!PedidoCaptura::puede_existencias($usuario['lugar'])) {
+					captura_responder(array('ok'=>false, 'message'=>'Solo los usuarios de Fábrica pueden capturar pedidos de existencias.'), 403);
+				}
+				$idcliente=PedidoCaptura::CLIENTE_EXISTENCIAS;
+			} else {
+				$idcliente=(int)captura_post('id');
+				if ($idcliente==PedidoCaptura::CLIENTE_EXISTENCIAS) {
+					$idcliente=0;
+				}
+			}
+			captura_responder(array('ok'=>true, 'pedidos'=>$modelo->historial($idcliente)));
+			break;
+
+		case 'practica':
+			//La guía paso a paso empezó un pedido de práctica: su clave queda marcada para que guardar la rechace
+			$clave=captura_post('clave');
+			if (!preg_match('/^[a-f0-9]{32}$/', $clave)) {
+				captura_responder(array('ok'=>false, 'message'=>'Clave no válida.'), 400);
+			}
+			$practica=isset($_SESSION['pedido_captura_practica']) && is_array($_SESSION['pedido_captura_practica']) ? $_SESSION['pedido_captura_practica'] : array();
+			$practica[$clave]=time();
+			$_SESSION['pedido_captura_practica']=array_slice($practica, -50, 50, true);
+			session_write_close();
+			captura_responder(array('ok'=>true));
+			break;
+
 		case 'guardar':
 			//Envío más grande que post_max_size: PHP descarta todo el formulario sin avisar
 			if (!$_POST && !empty($_SERVER['CONTENT_LENGTH'])) {
@@ -114,6 +143,11 @@ try {
 			$clave=captura_post('clave');
 			if (!preg_match('/^[a-f0-9]{32}$/', $clave)) {
 				captura_responder(array('ok'=>false, 'message'=>'Recargue la página e intente de nuevo.'));
+			}
+			//Un pedido de la práctica (guía paso a paso) nunca se guarda, aunque la página lo enviara
+			if (isset($_SESSION['pedido_captura_practica']) && is_array($_SESSION['pedido_captura_practica'])
+				&& isset($_SESSION['pedido_captura_practica'][$clave])) {
+				captura_responder(array('ok'=>false, 'message'=>'Es un pedido de práctica: no se guarda. Salga de la práctica para capturar uno real.'), 409);
 			}
 			$hechos=isset($_SESSION['pedido_captura_hechos']) && is_array($_SESSION['pedido_captura_hechos']) ? $_SESSION['pedido_captura_hechos'] : array();
 			if (isset($hechos[$clave])) {

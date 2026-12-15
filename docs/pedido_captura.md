@@ -6,8 +6,9 @@ decide cuándo usar la nueva para todos, igual que con el menú nuevo.
 | Archivo | Qué hace |
 |---|---|
 | `pedido_captura.php` | Vista: esqueleto, estilos y aviso de vista previa. |
-| `scripts/pedido_captura.js` | El asistente: pasos, búsqueda, borrador local, resumen y guardado. |
-| `ajax/pedido_captura.php` | Peticiones: `iniciar`, `catalogo`, `clientes`, `cliente`, `guardar`. |
+| `scripts/pedido_captura.js` | El asistente: pasos, búsqueda, borrador local, resumen, guardado y modo práctica. |
+| `scripts/pedido_captura_guia.js` | Guía paso a paso sobre el modo práctica (ver «Guía y modo práctica»). |
+| `ajax/pedido_captura.php` | Peticiones: `iniciar`, `catalogo`, `clientes`, `cliente`, `historial`, `practica`, `guardar`. |
 | `modelos/PedidoCaptura.php` | Reglas, validación y el guardado en una sola transacción. |
 | `sql/2026_12_10_pedido_captura.sql` | Ajuste `pedido_nuevo_activo` (inactivo). |
 
@@ -130,21 +131,30 @@ inicio de la línea de tiempo; en la anterior era la hora en que se elegía el t
 
 - **Captura rápida.** La mediana de captura es de 6 min y el p90 de 18 min.
   - El catálogo completo se descarga una vez (~340 KB, 2,829 productos) mientras el usuario elige tipo y cliente.
-  - Buscar y filtrar (tipo, modelo, tamaño, color) es instantáneo y no vuelve al servidor.
+  - Buscar y filtrar es instantáneo y no vuelve al servidor.
+  - **Familias.** Los productos se agrupan por familia, en una lista con su conteo ("Todo el catálogo 2,829, Mesa 824,
+    Silla 796…"). La familia es el mismo dato que usaba el filtro "Tipo" (`prod_tipo` del catálogo); un producto sin
+    tipo iría a "Sin tipo". Así cada producto está en una y solo una familia, y la suma de las familias siempre es
+    igual a "Todo el catálogo", también con texto escrito o con filtros de modelo, tamaño y color. Las familias con 0
+    se siguen mostrando (en gris). Con espacio (unos 720 px de paso) la lista va a la izquierda; en pantallas
+    angostas es una fila de botones que se desplaza.
+  - Se muestran 60 resultados y "Mostrar N más" agrega los siguientes sin mover la lista: todos quedan al alcance.
   - Enter agrega el primer resultado y lleva el foco a su cantidad; Enter en la cantidad regresa al buscador.
-  - Al agregar o quitar, la pantalla no se mueve: solo se actualizan la lista y los resultados, sin volver a pintar
-    el buscador.
-  - Si el paso tiene espacio (unos 820 px, por ejemplo a 1920), el buscador y la lista van en dos columnas. La
-    lista se desplaza por dentro hasta mostrar el producto recién agregado y su cantidad recibe el foco.
-  - Las dos columnas miden lo mismo: la altura la pone el buscador y la lista se ajusta a ella con desplazamiento
-    interno (`contain: size`). Así la lista no crece ni deja un hueco debajo.
-  - Si no hay espacio (laptop o celular), se apilan. Bajo el buscador hay una franja de alto fijo que muestra el
-    último producto agregado con su cantidad. Así se ve lo que se cargó sin bajar a la lista.
-  - La lista del pedido va resaltada: encabezado oscuro con número de productos, piezas y subtotal.
-  - Cada producto es una caja: nombre y quitar; código, precio unitario y avisos; cantidad e importe; y los botones
-    "Descripción" y "Nota para producción". Cada botón abre su campo a todo el ancho y lo cierra si está vacío; si
-    tiene texto, el campo se queda abierto. Al escribir la descripción, el nombre de la caja cambia en vivo. El
-    mismo formato sirve en todos los anchos, sin tabla.
+  - Al agregar o quitar, la pantalla no se mueve: solo se actualizan los resultados y la franja del último agregado.
+  - Bajo el buscador hay una franja de alto fijo con el último producto agregado, su cantidad y "Descripción y
+    nota", que abre la ventana de productos en esa línea.
+  - **La lista del pedido ya no está en el centro**: está en el resumen. "Ver y editar productos" (o un clic en
+    cualquier renglón del resumen) abre la **ventana "Productos del pedido"**, con una caja por producto: nombre y
+    quitar; código, precio unitario y avisos; cantidad e importe; y "Descripción" y "Nota para producción". Cada
+    botón abre su campo y lo cierra si está vacío. Enter en una cantidad pasa a la del siguiente producto (y al final
+    a "Listo"). Se cierra con Esc, "Listo", la X o un clic fuera; el foco no sale
+    de ella mientras está abierta y regresa al botón que la abrió.
+  - **Copiar productos de un pedido anterior.** Arriba del buscador, un panel plegable muestra los últimos 10 pedidos
+    del cliente elegido (o de existencias), con No. de pedido, fecha, No. de control, tipo, estatus y piezas. "Copiar
+    N" agrega los productos que aún no están en el pedido; también se puede agregar línea por línea. Se copian la
+    cantidad, la descripción propia (solo si era distinta de la del catálogo) y la nota; el precio, código y nombre
+    son los del catálogo actual. Los productos que ya no están activos se muestran pero no se copian. Se puede
+    deshacer. Lo da `ajax/pedido_captura.php?op=historial` (`PedidoCaptura::historial`), solo lectura.
 - **Cliente.** Sin texto se muestran los clientes de los últimos pedidos del usuario.
   - Al elegir uno se preseleccionan su facturación (si solo tiene una) y su última dirección de entrega.
   - El cliente nuevo se registra en el mismo paso, sin salir de la pantalla.
@@ -156,9 +166,22 @@ inicio de la línea de tiempo; en la anterior era la hora en que se elegía el t
 - **Fecha de entrega.** El 37% de los pedidos no tiene fecha de entrega y 1,032 la recibieron después de guardar. Por
   eso la captura no la pide y lo dice en el paso Entrega.
 - **Observaciones.** Se agregaron en el paso Revisar porque 169 pedidos las editaron después de guardar.
-- **Resumen siempre visible**, con subtotal, IVA 16%, total estimado y una lista de lo que falta. Cada punto de la
-  lista lleva a su paso.
-  - En el paso Revisar el resumen no repite el botón: "Guardar pedido" está una sola vez, al final de la revisión.
+- **Resumen siempre visible** (al lado del paso; abajo en pantallas de 1100 px o menos, con un botón "Ver resumen y
+  guardar"). Lleva:
+  - cliente, entrega (ciudad y empaque) y la lista corta de productos (cantidad, nombre, código e importe);
+  - subtotal, IVA 16% y total estimado;
+  - **"Para guardar falta:"**, lo que falta según el tipo de pedido (por ejemplo, licitación pide sus tres documentos y
+    existencias solo productos). Muestra hasta 7 renglones y "y N más"; cada renglón lleva a su paso con los campos
+    marcados. Sin faltantes dice "Todo lo obligatorio está completo.";
+  - **"Guardar pedido"**, el único de la pantalla. Con faltantes se ve apagado; si se pulsa, avisa cuántos datos faltan
+    y lleva al primero (no envía nada);
+  - **"Imprimir vista previa"**: una hoja con todo lo capturado (cliente, facturación, entrega, detalle y pago,
+    documentos, productos con totales, observaciones y lo que falta), marcada "VISTA PREVIA · PEDIDO SIN GUARDAR".
+    También sale con Ctrl+P. Al imprimir se oculta el resto de la página.
+  - En Revisar ya no hay botón Guardar propio: dice qué falta ("Completar lo que falta") o que todo está completo.
+- **Entrega: obligatorios resaltados.** La dirección de entrega lleva título con * y la nota "De la dirección basta
+  la calle o la ciudad" (ambas con *). Empaque y "¿La entrega lleva factura o recibo?" van cada uno en su renglón, con
+  etiqueta grande, y se marcan en rojo si faltan.
 - **Validación al avanzar.**
   - Al pulsar "Siguiente" se muestra arriba qué falta y se marcan los campos.
   - Se puede regresar a cualquier paso ya visitado sin perder nada.
@@ -182,6 +205,39 @@ inicio de la línea de tiempo; en la anterior era la hora en que se elegía el t
   - A 400 px o menos: filtros en dos columnas, menos relleno, botones de empaque y factura a lo ancho y avisos
     flotantes a todo el ancho.
   - Hay espacio abajo para que los botones flotantes de soporte del sistema no tapen el final del paso.
+
+## Guía y modo práctica
+
+La primera vez que el usuario abre la captura, la guía empieza sola; después solo queda el botón **Guía paso a
+paso** para volver a verla. Es un recorrido de unos 20 pasos sobre la
+pantalla real: oscurece todo menos la parte que explica, con un globo al lado (abajo, a lo ancho, en celular).
+
+- **El usuario lo hace.** En los pasos clave (tipo, cliente, agregar un producto, pasar de paso, empaque y factura)
+  el globo dice «Ahora usted» y Siguiente queda apagado hasta que lo hace; al terminar avanza solo. «Hacerlo por mí»
+  lo hace en su lugar (primer cliente reciente o un cliente de práctica, primer producto con precio, etc.).
+  Con **cliente nuevo** no avanza sola (la primera letra del nombre ya cuenta): espera a que llene el formulario y
+  use Siguiente.
+- **Fuera de lo resaltado no se puede hacer clic** (el globo se sacude); sí se puede desplazar la página. Esc cierra
+  la guía y deja al usuario en la práctica; «Ver la guía» la retoma donde iba.
+- Los pasos que no aplican se saltan solos (p. ej. pedidos anteriores en Existencias o cliente nuevo).
+- Se marca como vista en cuanto empieza sola (aunque la cierre de inmediato), en `localStorage`
+  (`pgmanage_pedido_guia_<usuario>`): es por navegador, así que en otra computadora o tras borrar los datos del
+  navegador vuelve a aparecer una vez.
+- Si la cierra en la bienvenida sin haber empezado, también sale de la práctica.
+
+**Modo práctica: el pedido nunca se guarda.** La guía siempre corre sobre un pedido de práctica, con banda y chip
+"Práctica" a la vista. Se bloquea en cuatro capas:
+
+1. Interfaz: el resumen dice "Modo práctica: este botón no guarda el pedido"; la hoja impresa dice
+   "PRÁCTICA · NO ES UN PEDIDO".
+2. `guardar()` no envía nada y avisa cómo salir de la práctica.
+3. `api()` se niega a mandar `op=guardar` mientras hay práctica.
+4. Servidor: al empezar cada práctica se registra su clave con `op=practica` en
+   `$_SESSION['pedido_captura_practica']` (últimas 50) y `guardar` responde **409** si recibe una de esas claves.
+
+El pedido real que el usuario tuviera a medias no se toca: al entrar se respalda el estado en memoria, la práctica
+no escribe ni borra el borrador de `localStorage` (y un borrador marcado como práctica nunca se restaura), y
+«Salir de la práctica» devuelve todo como estaba.
 
 ## Seguridad
 
@@ -246,6 +302,30 @@ inicio de la línea de tiempo; en la anterior era la hora en que se elegía el t
   - el error de producto inactivo no decía cuál producto era.
 
   Cada corrección se comprobó en Chrome sin guardar pedidos, y las pruebas de guardado con rollback se repitieron.
+- **Rediseño del 2026-12-14** (familias, faltantes y Guardar en el resumen, ventana de productos, pedidos anteriores,
+  impresión, obligatorios de entrega). Probado en Chrome a 300, 768 y 1440 px contra QA, con el guardado bloqueado
+  en la red (no se creó ningún pedido):
+  - familias: "Todo el catálogo" = suma de familias = 2,829, y cada familia tiene el mismo conteo que su tipo en la
+    base; recorriendo cada familia con "Mostrar más" aparecen las 2,829 filas. Con el texto "silla" (871) y con un
+    modelo elegido la suma sigue cuadrando;
+  - faltantes de Comercial, Licitación (con documentos y "y 2 más") y Existencias; el clic lleva al paso;
+  - copiar de un pedido anterior (existencias y cliente), agregar una línea y deshacer;
+  - ventana: cantidad y descripción se reflejan en el resumen, quitar y deshacer, Esc, Listo, clic fuera y foco;
+  - Guardar con faltantes no envía nada; un solo botón Guardar en todos los pasos;
+  - vista previa impresa (PDF) con solo la hoja;
+  - sin desbordes horizontales y sin errores de JavaScript propios.
+- **Guía y modo práctica (2026-12-15).** Probado en Chrome a 300, 768 y 1440 px contra QA, con un pedido real a
+  medias en el borrador:
+  - la guía empieza sola la primera vez y no después; Esc y «Ver la guía» retoman (si descartó la práctica, empieza de
+    nuevo);
+  - cliente nuevo: la guía espera y todo el formulario se puede llenar;
+  - pasos de acción con Siguiente apagado, avance solo y «Hacerlo por mí»; clic fuera de lo resaltado no hace nada;
+  - lo resaltado queda visible en los tres anchos (en celular, arriba del globo); también en un celular chico
+    (320 × 568) los botones del globo se ven completos en cada paso;
+  - Guardar en práctica no envía petición; el servidor respondió 409 a la clave de práctica (única petición
+    `guardar` de la prueba, enviada a propósito);
+  - al salir, el pedido real y su borrador quedan intactos;
+  - las 66 comprobaciones de la captura siguen bien en los tres anchos.
 
 ## Para producción
 

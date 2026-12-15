@@ -28,6 +28,9 @@
   var errores = {};             //paso => [mensajes] tras intentar avanzar
   var claveBorrador = "";
   var borradorPendiente = null; //borrador encontrado al abrir, mientras el usuario no decide
+  //Modo práctica (guía paso a paso): un pedido de prueba que nunca se guarda ni toca el borrador real.
+  //Mientras dura, aquí queda lo que el usuario tenía, para devolvérselo al salir.
+  var practica = null;
 
   var TIPOS_INFO = {
     1: { icono: "fa-shopping-cart", texto: "Venta a un cliente. Es el tipo de la mayoría de los pedidos.", chip: "El más usado" },
@@ -55,8 +58,8 @@
   ];
   var CAMPOS_ENTREGA = [
     ["contacto", "Contacto que recibe", "s5", { max: 100 }], ["telefono", "Teléfono", "s3", { max: 20, tel: true }], ["email", "Correo", "s4", { max: 100, correo: true }],
-    ["calle", "Calle", "s6", { max: 100 }], ["numero", "Número", "s3", { max: 100 }], ["interior", "Interior", "s3", { max: 10 }],
-    ["colonia", "Colonia", "s4", { max: 100 }], ["ciudad", "Ciudad o municipio", "s4", { max: 100 }], ["estado", "Estado", "s2", { max: 100 }],
+    ["calle", "Calle", "s6", { max: 100, reqUno: true }], ["numero", "Número", "s3", { max: 100 }], ["interior", "Interior", "s3", { max: 10 }],
+    ["colonia", "Colonia", "s4", { max: 100 }], ["ciudad", "Ciudad o municipio", "s4", { max: 100, reqUno: true }], ["estado", "Estado", "s2", { max: 100 }],
     ["cp", "C.P.", "s2", { max: 10, num: true }], ["referencia", "Referencias para llegar", "s12", { max: 256 }]
   ];
   var CAMPOS_CLIENTE = [
@@ -138,6 +141,10 @@
 
   //Petición al servidor (XHR para poder mostrar el avance al subir documentos)
   function api(op, datos, alAvanzar) {
+    //En la práctica el pedido nunca se envía (además, el servidor rechaza las claves de práctica)
+    if (practica && op === "guardar") {
+      return Promise.resolve({ ok: false, message: "Está en modo práctica: el pedido no se guarda." });
+    }
     return new Promise(function (resolve) {
       var fd = new FormData();
       Object.keys(datos || {}).forEach(function (k) {
@@ -197,8 +204,9 @@
 
   function hayAlgo() { return estado && estado.tipo > 0; }
 
-  var guardarBorrador = debounce(function () {
-    if (!hayAlgo() || guardando) return;
+  function escribirBorrador() {
+    //La práctica no se guarda: el borrador real queda intacto
+    if (!hayAlgo() || guardando || practica) return;
     estado.guardado = Date.now();
     try {
       localStorage.setItem(claveBorrador, JSON.stringify(estado));
@@ -206,7 +214,8 @@
       return;
     }
     pintarBorrador();
-  }, 350);
+  }
+  var guardarBorrador = debounce(escribirBorrador, 350);
 
   function cambio() {
     guardarBorrador();
@@ -217,7 +226,7 @@
   function leerBorrador() {
     try {
       var b = JSON.parse(localStorage.getItem(claveBorrador) || "null");
-      if (!b || b.version !== VERSION_BORRADOR || !b.tipo || !b.guardado || Date.now() - b.guardado > DIAS_BORRADOR * 86400000) return null;
+      if (!b || b.practica || b.version !== VERSION_BORRADOR || !b.tipo || !b.guardado || Date.now() - b.guardado > DIAS_BORRADOR * 86400000) return null;
       return b;
     } catch (e) {
       return null;
@@ -225,6 +234,7 @@
   }
 
   function borrarBorrador() {
+    if (practica) return;
     try { localStorage.removeItem(claveBorrador); } catch (e) { /* sin almacenamiento */ }
   }
 
@@ -232,7 +242,10 @@
     var e = $("pc_borrador");
     vaciar(e);
     $("pc_descartar").hidden = !hayAlgo();
-    if (hayAlgo() && estado.guardado) {
+    if (practica) {
+      agregar(e, [ico("fa-graduation-cap"), " Práctica: no se guarda nada"]);
+      e.title = "";
+    } else if (hayAlgo() && estado.guardado) {
       agregar(e, [ico("fa-check-circle"), " Borrador guardado en este navegador"]);
       e.title = new Date(estado.guardado).toLocaleString("es-MX");
     }
@@ -250,25 +263,30 @@
   }
 
   //Mensajes de lo que falta en un paso (vacío = completo). Las mismas reglas que valida el servidor.
+  //Cada mensaje tiene su versión corta en m.cortos, para la lista «Para guardar falta» del resumen.
   function validar(paso) {
     var m = [];
+    m.cortos = [];
+    function falta(largo, corto) { m.push(largo); m.cortos.push(corto); }
     var e = estado;
     switch (paso) {
       case "tipo":
-        if (!e.tipo) m.push("Elija el tipo de pedido.");
+        if (!e.tipo) falta("Elija el tipo de pedido.", "elegir el tipo de pedido");
         break;
       case "cliente":
-        if (e.cliente.modo === "existente" && !e.cliente.id) m.push("Elija un cliente.");
-        else if (e.cliente.modo === "nuevo" && !e.cliente.nuevo.nombre.trim()) m.push("Escriba el nombre del cliente nuevo.");
-        else if (!e.cliente.modo) m.push("Elija un cliente o registre uno nuevo.");
+        if (e.cliente.modo === "existente" && !e.cliente.id) falta("Elija un cliente.", "elegir el cliente");
+        else if (e.cliente.modo === "nuevo" && !e.cliente.nuevo.nombre.trim()) falta("Escriba el nombre del cliente nuevo.", "nombre del cliente nuevo");
+        else if (!e.cliente.modo) falta("Elija un cliente o registre uno nuevo.", "elegir el cliente");
         break;
       case "productos":
-        if (!e.productos.length) m.push("Agregue al menos un producto.");
-        if (e.productos.length > opciones.max_lineas) m.push("El pedido tiene más de " + opciones.max_lineas + " productos.");
+        if (!e.productos.length) falta("Agregue al menos un producto.", "al menos un producto");
+        if (e.productos.length > opciones.max_lineas) {
+          falta("El pedido tiene más de " + opciones.max_lineas + " productos.", "máximo " + opciones.max_lineas + " productos");
+        }
         e.productos.forEach(function (p, i) {
-          if (p.inactivo) m.push("«" + p.codigo + "» ya no está activo en el catálogo: quítelo del pedido.");
+          if (p.inactivo) falta("«" + p.codigo + "» ya no está activo en el catálogo: quítelo del pedido.", "quitar «" + p.codigo + "», ya no está activo");
           if (!/^\d+$/.test(String(p.cantidad)) || +p.cantidad < 1 || +p.cantidad > 1000000) {
-            m.push("Revise la cantidad del producto " + (i + 1) + " (" + p.codigo + ").");
+            falta("Revise la cantidad del producto " + (i + 1) + " (" + p.codigo + ").", "cantidad de «" + p.codigo + "»");
           }
         });
         break;
@@ -276,28 +294,52 @@
         var d = docsDelTipo();
         if (d) {
           d.requeridos.forEach(function (c) {
-            if (!archivos[c]) m.push("Adjunte: " + nombreDoc(c) + ".");
+            if (!archivos[c]) falta("Adjunte: " + nombreDoc(c) + ".", nombreDoc(c).toLowerCase());
           });
         }
         break;
       case "facturacion":
-        if (!e.facturacion.modo) m.push("Elija los datos de facturación o capture unos nuevos.");
-        else if (!e.facturacion.razon.trim()) m.push("Falta la razón social.");
+        if (!e.facturacion.modo) falta("Elija los datos de facturación o capture unos nuevos.", "elegir los datos de facturación");
+        else if (!e.facturacion.razon.trim()) falta("Falta la razón social.", "razón social");
         break;
       case "entrega":
-        if (!e.entrega.modo) m.push("Elija la dirección de entrega o capture una nueva.");
-        else if (!e.entrega.calle.trim() && !e.entrega.ciudad.trim()) m.push("Falta la dirección (al menos la calle o la ciudad).");
-        if (!e.entrega.empaque) m.push("Elija el empaque.");
-        if (!e.entrega.adjunta_factura) m.push("Indique si la entrega lleva factura o recibo.");
-        ["hora1", "hora2"].forEach(function (k) {
-          if (e.entrega[k] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(e.entrega[k])) m.push("Revise el horario de recepción.");
-        });
+        if (!e.entrega.modo) falta("Elija la dirección de entrega o capture una nueva.", "elegir la dirección");
+        else if (!e.entrega.calle.trim() && !e.entrega.ciudad.trim()) falta("Falta la dirección (al menos la calle o la ciudad).", "calle o ciudad");
+        if (!e.entrega.empaque) falta("Elija el empaque.", "empaque");
+        if (!e.entrega.adjunta_factura) falta("Indique si la entrega lleva factura o recibo.", "¿lleva factura o recibo?");
+        if (["hora1", "hora2"].some(function (k) { return e.entrega[k] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(e.entrega[k]); })) {
+          falta("Revise el horario de recepción.", "horario de recepción");
+        }
         break;
       case "detalle":
-        if (e.detalle.fecha_envio_enlace && !/^\d{4}-\d{2}-\d{2}$/.test(e.detalle.fecha_envio_enlace)) m.push("Revise la fecha de envío a enlace.");
+        if (e.detalle.fecha_envio_enlace && !/^\d{4}-\d{2}-\d{2}$/.test(e.detalle.fecha_envio_enlace)) {
+          falta("Revise la fecha de envío a enlace.", "fecha de envío a enlace");
+        }
         break;
     }
     return m;
+  }
+
+  //Todo lo que falta para guardar, en el orden de los pasos: [{ paso, titulo, texto }]
+  function faltantes() {
+    var r = [];
+    pasosActivos().forEach(function (p) {
+      if (p.id === "revisar") return;
+      validar(p.id).cortos.forEach(function (t) { r.push({ paso: p.id, titulo: p.titulo, texto: t }); });
+    });
+    return r;
+  }
+
+  //Lo que muestra «Para guardar falta»: sin tipo, solo el tipo (los demás pasos dependen de él)
+  function faltaParaGuardar() {
+    return estado.tipo ? faltantes() : [{ paso: "tipo", titulo: "Tipo", texto: "elegir el tipo de pedido" }];
+  }
+
+  //Lleva al paso donde falta algo, con sus campos marcados. Sin tipo, ningún otro paso está disponible.
+  function irAFalta(paso) {
+    if (!estado.tipo) paso = "tipo";
+    errores[paso] = validar(paso);
+    irA(paso);
   }
 
   function pendientes() {
@@ -394,7 +436,6 @@
     var c = vaciar($("pc_contenido"));
     vistaProd = null;
     ultimoCtl = null;
-    filasCarrito = {};
     var paso = estado.paso;
     var m = errores[paso];
     if (m && m.length) {
@@ -457,8 +498,9 @@
           cambio();
         } });
       if (o.req && opc.marcar && !String(obj[clave] || "").trim()) input.classList.add("pc-invalido");
+      //reqUno: obligatorio uno de varios campos (en la entrega, la calle o la ciudad)
       f.appendChild(h("div", { class: "pc-campo " + ancho }, [
-        h("label", { for: id }, [et, o.req ? h("span", { class: "req", text: " *" }) : null]), input]));
+        h("label", { for: id }, [et, o.req || o.reqUno ? h("span", { class: "req", text: " *" }) : null]), input]));
     });
     return f;
   }
@@ -686,12 +728,23 @@
       if (!r.ok) { errorRespuesta(r); return null; }
       var lista = r.productos.map(function (p) {
         var o = { id: p[0], codigo: p[1], descripcion: p[2], tipo: p[3], subtipo: p[4], modelo: p[5], submodelo: p[6], tamano: p[7], color: p[8], precio: p[9] };
+        //Familia = el tipo del producto (el mismo dato que usaba el filtro «Tipo»); sin tipo, su propio grupo
+        o.familia = o.tipo || SIN_FAMILIA;
         o.busca = normalizar([o.codigo, o.descripcion, o.tipo, o.subtipo, o.modelo, o.submodelo, o.tamano, o.color].join(" "));
         return o;
       });
       var porId = {};
-      lista.forEach(function (p) { porId[p.id] = p; });
-      catalogo = { lista: lista, porId: porId };
+      var cuenta = {};
+      lista.forEach(function (p) {
+        porId[p.id] = p;
+        cuenta[p.familia] = (cuenta[p.familia] || 0) + 1;
+      });
+      //Familias de la más numerosa a la menor; «Sin tipo» al final
+      var familias = Object.keys(cuenta).sort(function (a, b) {
+        if (a === SIN_FAMILIA || b === SIN_FAMILIA) return a === SIN_FAMILIA ? 1 : -1;
+        return cuenta[b] - cuenta[a] || a.localeCompare(b, "es");
+      });
+      catalogo = { lista: lista, porId: porId, familias: familias };
       if (sincronizarLineas()) cambio();
       return catalogo;
     });
@@ -715,23 +768,34 @@
     return cambiado;
   }
 
-  var filtros = { texto: "", tipo: "", modelo: "", tamano: "", color: "" };
-  var FILTROS = [["tipo", "Tipo"], ["modelo", "Modelo"], ["tamano", "Tamaño"], ["color", "Color"]];
+  //La familia se elige en su propia lista; modelo, tamaño y color en listas desplegables. Cada filtro compara el
+  //mismo campo del catálogo de siempre: ningún producto queda fuera de todas las familias.
+  var SIN_FAMILIA = "\u0000sin";
+  var filtros = { texto: "", familia: "", modelo: "", tamano: "", color: "" };
+  var FILTROS = [["familia", "Familia"], ["modelo", "Modelo"], ["tamano", "Tamaño"], ["color", "Color"]];
+  var FILTROS_LISTA = FILTROS.filter(function (f) { return f[0] !== "familia"; });
 
-  //Vista viva del paso de productos: al agregar o quitar se actualizan la lista y los resultados sin volver a pintar
-  //el buscador, para que la pantalla no se mueva. pintarContenido la reinicia.
+  function nombreFamilia(v) {
+    if (!v || v === SIN_FAMILIA) return "Sin tipo";
+    var s = String(v).toLocaleLowerCase("es-MX");
+    return s.charAt(0).toLocaleUpperCase("es-MX") + s.slice(1);
+  }
+
+  //Vista viva del paso de productos: al agregar o quitar se actualizan los resultados y el último agregado sin
+  //volver a pintar el buscador, para que la pantalla no se mueva. pintarContenido la reinicia.
   var vistaProd = null;
+  //Controles de cada línea en la ventana «Productos del pedido» (solo mientras está abierta)
   var filasCarrito = {};
   var ultimoCtl = null;
 
   function pasoProductos(c) {
-    titulo(c, "¿Qué productos lleva?", "Busque por código o descripción y agregue con Enter o con el botón +. Un producto va una sola vez; ajuste su cantidad en la lista.");
+    titulo(c, "¿Qué productos lleva?", "Elija una familia o busque por código o descripción, y agregue con Enter o con el botón +. " +
+      "Un producto va una sola vez. La lista del pedido está en el resumen.");
+    var familias = h("nav", { class: "pc-familias", "aria-label": "Familias de productos" });
     var zonaBusqueda = h("div", { class: "pc-prod-buscar" });
-    var carrito = h("section", { class: "pc-carrito", "aria-label": "Productos del pedido" });
-    c.appendChild(h("div", { class: "pc-prod" }, h("div", { class: "pc-prod-grid" }, [zonaBusqueda, carrito])));
-    pintarLineas(carrito);
 
     if (!catalogo) {
+      c.appendChild(h("div", { class: "pc-prod" }, h("div", { class: "pc-prod-grid" }, [familias, zonaBusqueda])));
       zonaBusqueda.appendChild(h("div", { class: "pc-buscador" }, [ico("fa-search"),
         h("input", { type: "search", disabled: true, placeholder: "Cargando el catálogo de productos…" }),
         h("span", { class: "pc-cargando" }, ico("fa-circle-o-notch fa-spin"))]));
@@ -740,6 +804,9 @@
       });
       return;
     }
+
+    c.appendChild(panelHistorial());
+    c.appendChild(h("div", { class: "pc-prod" }, h("div", { class: "pc-prod-grid" }, [familias, zonaBusqueda])));
 
     var entrada = h("input", { type: "search", placeholder: "Código o descripción (por ejemplo: silla ejecutiva negra)", autocomplete: "off",
       value: filtros.texto, "data-foco": true, "aria-label": "Buscar producto" });
@@ -753,6 +820,7 @@
     zonaBusqueda.appendChild(res);
 
     var encontrados = [];
+    var limite = MAX_RESULTADOS;   //crece con «Mostrar más»: todos los resultados quedan al alcance
     function coincide(p, excepto) {
       for (var i = 0; i < FILTROS.length; i++) {
         var k = FILTROS[i][0];
@@ -760,41 +828,71 @@
       }
       return true;
     }
+    function coincideTexto(p, palabras) {
+      for (var i = 0; i < palabras.length; i++) if (p.busca.indexOf(palabras[i]) < 0) return false;
+      return true;
+    }
+    function filtrar() { limite = MAX_RESULTADOS; pintarFiltros(); buscar(); }
+    //Familias con cuántos productos coinciden con lo escrito y los demás filtros. Todas se muestran siempre (aunque
+    //tengan 0), y la suma de todas es lo que dice «Todo el catálogo»: cada producto está en una y solo una.
+    function pintarFamilias(palabras) {
+      var cuenta = {}, total = 0;
+      catalogo.lista.forEach(function (p) {
+        if (!coincide(p, "familia") || !coincideTexto(p, palabras)) return;
+        total++;
+        cuenta[p.familia] = (cuenta[p.familia] || 0) + 1;
+      });
+      vaciar(familias);
+      familias.appendChild(h("div", { class: "pc-familias-tit", text: "Familia" }));
+      var lista = h("div", { class: "pc-familias-lista" });
+      function boton(valor, texto, n) {
+        var activa = filtros.familia === valor;
+        lista.appendChild(h("button", { type: "button", class: "pc-familia" + (activa ? " activa" : "") + (n ? "" : " vacia"),
+          "aria-pressed": activa ? "true" : "false", "data-familia": valor === "" ? "*" : valor,
+          onclick: function () { filtros.familia = valor; filtrar(); } }, [h("span", { class: "nom", text: texto }), h("span", { class: "n", text: n.toLocaleString("es-MX") })]));
+      }
+      boton("", "Todo el catálogo", total);
+      catalogo.familias.forEach(function (v) { boton(v, nombreFamilia(v), cuenta[v] || 0); });
+      familias.appendChild(lista);
+      var act = lista.querySelector(".activa");
+      if (act && lista.scrollWidth > lista.clientWidth) lista.scrollLeft = Math.max(0, act.offsetLeft - 12);
+    }
     function pintarFiltros() {
       vaciar(cajaFiltros);
-      FILTROS.forEach(function (f) {
+      FILTROS_LISTA.forEach(function (f) {
         var k = f[0];
         var valores = {};
         catalogo.lista.forEach(function (p) { if (p[k] && coincide(p, k)) valores[p[k]] = (valores[p[k]] || 0) + 1; });
         var sel = h("select", { class: filtros[k] ? "activo" : "", "aria-label": f[1],
-          onchange: function () { filtros[k] = this.value; pintarFiltros(); buscar(); } },
+          onchange: function () { filtros[k] = this.value; filtrar(); } },
           [h("option", { value: "", text: f[1] + ": todos" })].concat(Object.keys(valores).sort(function (a, b) { return a.localeCompare(b, "es"); }).map(function (v) {
             return h("option", { value: v, text: v + " (" + valores[v] + ")" });
           })));
         sel.value = filtros[k];
         cajaFiltros.appendChild(sel);
       });
-      if (filtros.tipo || filtros.modelo || filtros.tamano || filtros.color) {
+      if (filtros.modelo || filtros.tamano || filtros.color) {
         cajaFiltros.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-txt",
-          onclick: function () { filtros.tipo = filtros.modelo = filtros.tamano = filtros.color = ""; pintarFiltros(); buscar(); } }, [ico("fa-times"), " Quitar filtros"]));
+          onclick: function () { filtros.modelo = filtros.tamano = filtros.color = ""; filtrar(); } }, [ico("fa-times"), " Quitar filtros"]));
       }
     }
     function buscar() {
       filtros.texto = entrada.value;
       var palabras = normalizar(entrada.value).split(/\s+/).filter(Boolean);
-      var hayFiltro = palabras.length || filtros.tipo || filtros.modelo || filtros.tamano || filtros.color;
+      pintarFamilias(palabras);
+      var hayFiltro = palabras.length || filtros.familia || filtros.modelo || filtros.tamano || filtros.color;
       vaciar(res);
       encontrados = [];
       if (!hayFiltro) {
-        res.appendChild(h("div", { class: "pc-vacio" }, [ico("fa-cubes"), catalogo.lista.length.toLocaleString("es-MX") + " productos activos en el catálogo. Escriba o use los filtros."]));
+        res.appendChild(h("div", { class: "pc-vacio" }, [ico("fa-cubes"), catalogo.lista.length.toLocaleString("es-MX") +
+          " productos activos en el catálogo. Elija una familia, escriba o use los filtros."]));
         return;
       }
       var total = 0;
       catalogo.lista.forEach(function (p) {
-        if (!coincide(p)) return;
-        for (var i = 0; i < palabras.length; i++) if (p.busca.indexOf(palabras[i]) < 0) return;
+        if (!coincide(p) || !coincideTexto(p, palabras)) return;
         total++;
-        if (encontrados.length < MAX_RESULTADOS) encontrados.push(p);
+        if (encontrados.length < limite) encontrados.push(p);
       });
       if (!total) {
         res.appendChild(h("div", { class: "pc-vacio" }, [ico("fa-search"), "Ningún producto coincide. Pruebe con menos palabras o quite filtros."]));
@@ -814,10 +912,18 @@
         ]));
       });
       if (total > encontrados.length) {
-        res.appendChild(h("div", { class: "pc-mas", text: "Se muestran " + encontrados.length + " de " + total.toLocaleString("es-MX") + ". Escriba más palabras para afinar." }));
+        var faltan = total - encontrados.length;
+        res.appendChild(h("div", { class: "pc-mas" }, ["Se muestran " + encontrados.length.toLocaleString("es-MX") + " de " + total.toLocaleString("es-MX") + ". ",
+          h("button", { type: "button", class: "pc-btn pc-btn-txt pc-mostrar-mas", onclick: function () {
+            var arriba = res.scrollTop;
+            limite += MAX_RESULTADOS;
+            buscar();
+            res.scrollTop = arriba;
+          } }, "Mostrar " + Math.min(MAX_RESULTADOS, faltan) + " más")]));
       }
     }
-    entrada.addEventListener("input", debounce(buscar, 120));
+    var buscarLuego = debounce(buscar, 120);
+    entrada.addEventListener("input", function () { limite = MAX_RESULTADOS; buscarLuego(); });
     entrada.addEventListener("keydown", function (e) {
       if (e.key === "Enter") {
         e.preventDefault();
@@ -843,10 +949,8 @@
         h("span", { class: "pc-ultimo-txt" }, [h("small", { text: yaEstaba ? "Ya estaba en el pedido: ajuste la cantidad" : "Agregado al pedido" }),
           h("b", { title: nombreLinea(l), text: nombreLinea(l) })]),
         h("span", { class: "pc-ultimo-cant" }, ctl.caja),
-        h("button", { type: "button", class: "pc-btn pc-btn-txt pc-ultimo-ver", onclick: function () {
-          var f = filasCarrito[l.id];
-          if (f) f.fila.scrollIntoView({ block: "center", behavior: "smooth" });
-        } }, ["Ver en la lista ", ico("fa-arrow-down")])
+        h("button", { type: "button", class: "pc-btn pc-btn-txt pc-ultimo-ver", onclick: function () { abrirProductos(l.id); } },
+          ["Descripción y nota ", ico("fa-external-link")])
       ]);
     }
 
@@ -859,7 +963,6 @@
       },
       actualizar: function (l, yaEstaba) {
         vistaProd.marcas();
-        pintarLineas(carrito);
         if (l) pintarUltimo(l, yaEstaba);
         else if (ultimoCtl && !lineaDe(ultimoCtl.id)) pintarUltimo(null);
         refrescarErroresProd();
@@ -903,23 +1006,17 @@
     enfocarCantidad(p.id);
   }
 
-  //La cantidad se escribe junto al buscador (último agregado) si está a la vista; si no, en la fila de la lista,
-  //moviendo solo el desplazamiento interno de la lista y no la página
+  //La cantidad se escribe junto al buscador (último agregado), sin mover la página
   function enfocarCantidad(id) {
     setTimeout(function () {
       if (ultimoCtl && ultimoCtl.id === id && ultimoCtl.caja.offsetParent !== null) {
-        ultimoCtl.input.focus();
+        try { ultimoCtl.input.focus({ preventScroll: true }); } catch (e) { ultimoCtl.input.focus(); }
         ultimoCtl.input.select();
-        return;
       }
-      var f = filasCarrito[id];
-      if (!f) return;
-      mostrarEnCarrito(f.fila);
-      try { f.input.focus({ preventScroll: true }); } catch (e) { f.input.focus(); }
-      f.input.select();
     }, 30);
   }
 
+  //Desplaza solo la lista de la ventana de productos para que la línea quede a la vista
   function mostrarEnCarrito(fila) {
     var cuerpo = fila.closest(".pc-carrito-cuerpo");
     if (!cuerpo || cuerpo.scrollHeight <= cuerpo.clientHeight) return;
@@ -973,7 +1070,18 @@
     var input = h("input", { type: "number", id: origen === "carrito" ? "pc_cant_" + l.id : null, min: 1, max: 1000000, step: 1, value: l.cantidad,
       "aria-label": "Cantidad de " + l.codigo,
       oninput: function () { ponerCantidad(l, this.value, origen); },
-      onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); enfocarBuscador(); } } });
+      onkeydown: function (e) {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        //En la ventana, Enter pasa a la cantidad del siguiente producto (o a «Listo»): el foco no sale de ella
+        if (origen === "carrito") {
+          var todas = [].slice.call($("pc_modal").querySelectorAll(".pc-linea input[type=number]"));
+          var sig = todas[todas.indexOf(input) + 1];
+          if (sig) { sig.focus(); sig.select(); } else $("pc_modal_listo").focus();
+          return;
+        }
+        enfocarBuscador();
+      } });
     function sumar(n) {
       var v = Math.max(1, Math.min(1000000, (parseInt(input.value, 10) || 0) + n));
       input.value = v;
@@ -999,14 +1107,15 @@
     vaciar(zona);
     filasCarrito = {};
     zona.appendChild(h("div", { class: "pc-carrito-cab" }, [
-      h("div", { class: "pc-carrito-tit" }, [ico("fa-shopping-cart"), "Productos del pedido", h("span", { class: "pc-carrito-num", text: String(ps.length) })]),
-      h("div", { class: "pc-carrito-tot", id: "pc_car_tot" })
+      h("h3", { class: "pc-carrito-tit", id: "pc_modal_tit" }, [ico("fa-shopping-cart"), "Productos del pedido", h("span", { class: "pc-carrito-num", text: String(ps.length) })]),
+      h("div", { class: "pc-carrito-tot", id: "pc_car_tot" }),
+      h("button", { type: "button", class: "pc-modal-cerrar", "aria-label": "Cerrar", title: "Cerrar (Esc)", onclick: cerrarProductos }, ico("fa-times"))
     ]));
     var cuerpoCar = h("div", { class: "pc-carrito-cuerpo" });
     zona.appendChild(cuerpoCar);
     pintarTotCarrito();
     if (!ps.length) {
-      cuerpoCar.appendChild(h("div", { class: "pc-vacio" }, [ico("fa-shopping-basket"), "Aún no hay productos. Agréguelos con el buscador."]));
+      cuerpoCar.appendChild(h("div", { class: "pc-vacio" }, [ico("fa-shopping-basket"), "Aún no hay productos. Agréguelos en el paso Productos."]));
       return;
     }
     //Cada producto es una caja: nombre y quitar; código y precio; cantidad e importe; descripción y nota a todo el ancho
@@ -1092,10 +1201,83 @@
     }
   }
 
+  //Tras quitar o reponer productos: el paso de productos (marcas y último agregado), la revisión y la ventana
   function repintarProductos() {
     if (vistaProd) vistaProd.actualizar(null);
-    else pintarContenido();
+    else if (estado.paso === "revisar") pintarContenido();
+    refrescarModal();
   }
+
+  // ---------------------------------------------------------------- ventana «Productos del pedido»
+
+  var modalAbierto = false;
+  var modalOrigen = null;
+
+  //Abre la lista completa del pedido; idFoco: la línea a mostrar con su cantidad lista para escribir
+  function abrirProductos(idFoco) {
+    if (!estado) return;
+    if (!modalAbierto) modalOrigen = document.activeElement;
+    modalAbierto = true;
+    $("pc_modal").hidden = false;
+    document.body.classList.add("pc-modal-abierto");
+    refrescarModal();
+    setTimeout(function () {
+      var f = idFoco ? filasCarrito[idFoco] : null;
+      if (f) {
+        mostrarEnCarrito(f.fila);
+        f.fila.classList.remove("nuevo");
+        void f.fila.offsetWidth;
+        f.fila.classList.add("nuevo");
+        try { f.input.focus({ preventScroll: true }); } catch (e) { f.input.focus(); }
+        f.input.select();
+      } else {
+        var primero = $("pc_modal").querySelector(".pc-carrito-cuerpo input, .pc-modal-cerrar");
+        if (primero) primero.focus();
+      }
+    }, 30);
+  }
+
+  function cerrarProductos() {
+    if (!modalAbierto) return;
+    modalAbierto = false;
+    $("pc_modal").hidden = true;
+    vaciar($("pc_modal_lineas"));
+    filasCarrito = {};
+    document.body.classList.remove("pc-modal-abierto");
+    //La revisión muestra cantidades y notas: se actualiza con lo que se cambió en la ventana
+    if (estado && estado.paso === "revisar") pintarContenido();
+    //El botón que la abrió pudo repintarse (el resumen se repinta con cada cambio)
+    var volver = modalOrigen && document.body.contains(modalOrigen) ? modalOrigen : $("pc_resumen").querySelector(".pc-res-ver");
+    modalOrigen = null;
+    if (volver && volver.focus) volver.focus();
+  }
+
+  function refrescarModal() {
+    if (!modalAbierto || !estado) return;
+    var m = $("pc_modal");
+    var dentro = m.contains(document.activeElement);
+    pintarLineas($("pc_modal_lineas"));
+    //Si el elemento con el foco se repintó (por ejemplo, al quitar un producto), el foco sigue en la ventana
+    if (dentro && !m.contains(document.activeElement)) m.querySelector(".pc-modal-caja").focus();
+  }
+
+  $("pc_modal").addEventListener("mousedown", function (e) { if (e.target === this) cerrarProductos(); });
+  $("pc_modal").addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { e.preventDefault(); cerrarProductos(); return; }
+    if (e.key !== "Tab") return;
+    //El foco no sale de la ventana
+    var f = [].slice.call(this.querySelectorAll("button, input, textarea, select, a[href]")).filter(function (x) { return !x.disabled && x.offsetParent !== null; });
+    if (!f.length) return;
+    var i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  });
+  $("pc_modal_listo").addEventListener("click", cerrarProductos);
+  $("pc_modal_agregar").addEventListener("click", function () {
+    cerrarProductos();
+    if (estado && estado.tipo && estado.paso !== "productos") irA("productos");
+    else enfocarBuscador();
+  });
 
   function quitarProducto(i) {
     var l = estado.productos.splice(i, 1)[0];
@@ -1106,10 +1288,178 @@
       if (!estado || lineaDe(l.id)) return;
       estado.productos.splice(Math.min(i, estado.productos.length), 0, l);
       cambio();
-      //El aviso dura unos segundos: si ya pasó a Revisar, su tabla de productos también se actualiza
-      if (estado.paso === "productos") repintarProductos();
-      else if (estado.paso === "revisar") pintarContenido();
+      repintarProductos();
     });
+  }
+
+  // ---------------------------------------------------------------- copiar productos de un pedido anterior
+
+  //Pedidos recientes del cliente del pedido (o de existencias). clave: de quién son los pedidos cargados.
+  var historial = { clave: "", pedidos: null, cargando: false, error: "", abierto: false, ver: {} };
+
+  function claveHistorial() {
+    if (estado.tipo === 4) return "existencias";
+    if (estado.cliente.modo === "existente" && estado.cliente.id) return "c" + estado.cliente.id;
+    return "";
+  }
+
+  function panelHistorial() {
+    var caja = h("section", { class: "pc-hist", "aria-label": "Copiar productos de un pedido anterior" });
+    pintarHist(caja);
+    return caja;
+  }
+
+  function pintarHist(caja) {
+    vaciar(caja);
+    var clave = claveHistorial();
+    var de = estado.tipo === 4 ? "de existencias" : "de este cliente";
+    var cab = h("button", { type: "button", class: "pc-hist-cab", "aria-expanded": historial.abierto ? "true" : "false",
+      onclick: function () {
+        historial.abierto = !historial.abierto;
+        pintarHist(caja);
+        if (historial.abierto && clave && historial.clave !== clave) cargarHistorial(caja);
+      } }, [ico("fa-history"), h("span", { class: "pc-hist-tit", text: "Copiar productos de un pedido anterior" }),
+      h("small", { text: clave ? "Pedidos recientes " + de : "Disponible con un cliente registrado" }),
+      ico(historial.abierto ? "fa-chevron-up" : "fa-chevron-down")]);
+    caja.appendChild(cab);
+    if (!historial.abierto) return;
+    var cuerpo = h("div", { class: "pc-hist-cuerpo" });
+    caja.appendChild(cuerpo);
+    if (!clave) {
+      cuerpo.appendChild(h("div", { class: "pc-vacio" }, [ico("fa-user-o"),
+        estado.cliente.modo === "nuevo" ? "El cliente es nuevo: aún no tiene pedidos." : "Elija primero el cliente del pedido para ver sus pedidos anteriores."]));
+      return;
+    }
+    if (historial.clave !== clave && !historial.cargando) {
+      //Quedó abierto con los pedidos de otro cliente (o de otro tipo): se cargan los del actual
+      cargarHistorial(caja);
+      return;
+    }
+    if (historial.clave !== clave || historial.cargando) {
+      cuerpo.appendChild(h("div", { class: "pc-esqueleto" }));
+      return;
+    }
+    if (historial.error) {
+      cuerpo.appendChild(h("div", { class: "pc-vacio" }, [ico("fa-exclamation-triangle"), historial.error + " ",
+        h("button", { type: "button", class: "pc-btn pc-btn-txt", onclick: function () { historial.clave = ""; cargarHistorial(caja); } }, "Reintentar")]));
+      return;
+    }
+    if (!historial.pedidos.length) {
+      cuerpo.appendChild(h("div", { class: "pc-vacio" }, [ico("fa-inbox"), "No hay pedidos anteriores " + de + "."]));
+      return;
+    }
+    historial.pedidos.forEach(function (p) {
+      var piezas = 0;
+      p.lineas.forEach(function (l) { piezas += +l.cantidad || 0; });
+      var abierto = !!historial.ver[p.id];
+      var vistos = {};
+      var nuevas = p.lineas.filter(function (l) {
+        if (!l.id || !catalogo.porId[l.id] || lineaDe(l.id) || vistos[l.id]) return false;
+        return (vistos[l.id] = true);
+      }).length;
+      var fila = h("div", { class: "pc-hist-ped" + (abierto ? " abierto" : "") });
+      fila.appendChild(h("div", { class: "pc-hist-fila" }, [
+        h("button", { type: "button", class: "pc-hist-ver", "aria-expanded": abierto ? "true" : "false",
+          onclick: function () { historial.ver[p.id] = !abierto; pintarHist(caja); } }, [
+          ico(abierto ? "fa-caret-down" : "fa-caret-right"),
+          h("span", { class: "principal" }, [
+            h("b", { text: "Pedido " + (p.no_pedido || "s/n") + " · " + fechaCorta(p.fecha) }),
+            h("span", { class: "meta", text: ["Control " + (p.no_control || "—"), p.tipo ? nombreTipo(p.tipo) : "", p.estatus, p.lineas.length + " producto(s) · " + piezas.toLocaleString("es-MX") + " pzas."].filter(Boolean).join(" · ") })
+          ])
+        ]),
+        h("button", { type: "button", class: "pc-btn pc-btn-sec", disabled: !nuevas,
+          title: nuevas ? "Agrega al pedido los productos que aún no tiene" : "Todos sus productos ya están en el pedido o ya no están activos",
+          onclick: function () { repetirLineas(p, p.lineas); } }, [ico("fa-clone"), nuevas ? " Copiar " + nuevas : " Copiado"])
+      ]));
+      if (abierto) {
+        var ul = h("ul", { class: "pc-hist-lineas" });
+        p.lineas.forEach(function (l) {
+          var activo = l.id && catalogo.porId[l.id];
+          var ya = activo && lineaDe(l.id);
+          ul.appendChild(h("li", { class: activo ? "" : "inactivo" }, [
+            h("span", { class: "cant", text: String(l.cantidad) }),
+            h("span", { class: "principal" }, [h("span", { class: "nombre", text: l.descripcion || l.nombre || "(sin descripción)" }),
+              h("span", { class: "meta" }, [h("span", { class: "pc-codigo", text: l.codigo || "—" }), l.observacion ? " · Nota: " + l.observacion : ""])]),
+            !activo ? h("span", { class: "pc-chip rojo", text: "Ya no está activo" })
+              : ya ? h("span", { class: "pc-chip verde" }, [ico("fa-check"), " En el pedido"])
+              : h("button", { type: "button", class: "pc-btn pc-btn-txt", onclick: function () { repetirLineas(p, [l]); } }, [ico("fa-plus"), " Agregar"])
+          ]));
+        });
+        fila.appendChild(ul);
+      }
+      cuerpo.appendChild(fila);
+    });
+    cuerpo.appendChild(h("p", { class: "pc-ayuda", style: "margin: 8px 0 0;",
+      text: "Se copian cantidad, descripción y nota de cada producto; el precio es el del catálogo actual. Los que ya están en el pedido no se duplican." }));
+  }
+
+  function fechaCorta(f) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f || "");
+    if (!m) return f || "";
+    return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  function cargarHistorial(caja) {
+    var clave = claveHistorial();
+    if (!clave) return;
+    historial.clave = clave;
+    historial.cargando = true;
+    historial.error = "";
+    historial.pedidos = null;
+    historial.ver = {};
+    pintarHist(caja);
+    api("historial", clave === "existencias" ? { existencias: "1" } : { id: estado.cliente.id }).then(function (r) {
+      //Si mientras tanto cambió el cliente, la respuesta ya no sirve
+      if (!estado || historial.clave !== clave) return;
+      historial.cargando = false;
+      if (!r.ok) {
+        historial.error = r.message || "No se pudieron cargar los pedidos anteriores.";
+        if (r.sesion) errorRespuesta(r);
+      } else {
+        historial.pedidos = r.pedidos || [];
+        if (historial.pedidos.length) historial.ver[historial.pedidos[0].id] = true;
+      }
+      //El paso pudo repintarse mientras cargaba: se actualiza el panel que esté en pantalla
+      var visible = $("pc_contenido").querySelector(".pc-hist");
+      if (visible) pintarHist(visible);
+    });
+  }
+
+  //Agrega las líneas de un pedido anterior que aún no están en este. El precio, código y nombre son los del
+  //catálogo actual; la cantidad, la descripción propia y la nota, las del pedido anterior.
+  function repetirLineas(p, lineas) {
+    var agregados = [], ya = 0, inactivos = 0, sinLugar = 0;
+    lineas.forEach(function (l) {
+      var c = l.id ? catalogo.porId[l.id] : null;
+      if (!c) { inactivos++; return; }
+      if (lineaDe(c.id)) { ya++; return; }
+      if (estado.productos.length >= opciones.max_lineas) { sinLugar++; return; }
+      var cant = parseInt(l.cantidad, 10);
+      estado.productos.push({ id: c.id, codigo: c.codigo, nombre: c.descripcion, precio: c.precio,
+        cantidad: cant >= 1 && cant <= 1000000 ? cant : 1,
+        descripcion: String(l.descripcion || "").slice(0, 2000), observacion: String(l.observacion || "").slice(0, 2000) });
+      agregados.push(c.id);
+    });
+    var notas = [];
+    if (ya) notas.push(ya + " ya estaba(n) en el pedido");
+    if (inactivos) notas.push(inactivos + " ya no está(n) activo(s)");
+    if (sinLugar) notas.push(sinLugar + " no cupieron (máximo " + opciones.max_lineas + ")");
+    if (!agregados.length) {
+      aviso("No se agregó ningún producto" + (notas.length ? ": " + notas.join(", ") : "") + ".", "", 5000);
+      return;
+    }
+    cambio();
+    if (estado.paso === "productos") pintarContenido();
+    refrescarModal();
+    deshacer("Se copiaron " + agregados.length + " producto(s) del pedido " + (p.no_pedido || "") + (notas.length ? " (" + notas.join(", ") + ")" : "") + ".",
+      function () {
+        if (!estado) return;
+        estado.productos = estado.productos.filter(function (x) { return agregados.indexOf(x.id) < 0; });
+        cambio();
+        //El aviso dura unos segundos: pudo pasar ya a Revisar, que también muestra los productos
+        if (estado.paso === "productos" || estado.paso === "revisar") pintarContenido();
+        refrescarModal();
+      });
   }
 
   function deshacer(texto, fn) {
@@ -1285,7 +1635,9 @@
       d.modo = "nueva";
       cambio();
     }
-    var g = h("div", { class: "pc-dirs", role: "radiogroup" });
+    c.appendChild(h("p", { class: "pc-req-nota" }, [h("span", { class: "req", text: "*" }), " Obligatorio. De la dirección basta la calle o la ciudad."]));
+    c.appendChild(h("div", { class: "pc-req-tit" + (marcar && !d.modo ? " pc-invalido-txt" : "") }, ["Dirección de entrega", h("span", { class: "req", text: " *" })]));
+    var g = h("div", { class: "pc-dirs" + (marcar && !d.modo ? " pc-invalido" : ""), role: "radiogroup", "aria-label": "Dirección de entrega" });
     lista.forEach(function (e) {
       var eleg = d.modo === "existente" && d.id === e.id;
       g.appendChild(h("button", { type: "button", role: "radio", "aria-checked": eleg ? "true" : "false", class: "pc-dir" + (eleg ? " elegida" : ""),
@@ -1319,10 +1671,15 @@
     }
 
     c.appendChild(h("div", { class: "pc-subtitulo", text: "Cómo se entrega" }));
+    //Los dos datos obligatorios van cada uno en su renglón, con la etiqueta más grande
+    function obligatorio(id, texto, control, invalido) {
+      control.setAttribute("aria-labelledby", id);
+      return h("div", { class: "pc-campo s12 pc-req-grande" + (invalido ? " falta" : "") }, [
+        h("div", { class: "pc-req-tit", id: id }, [texto, h("span", { class: "req", text: " *" })]), control]);
+    }
+    c.appendChild(obligatorio("pc_et_empaque", "Empaque", segmentos(opciones.empaques.map(function (x) { return [x, x === "Paqueteria" ? "Paquetería" : x]; }), d.empaque,
+      function (v) { d.empaque = v; cambio(); pintarContenido(); }, marcar && !d.empaque), marcar && !d.empaque));
     var f = h("div", { class: "pc-form" });
-    f.appendChild(h("div", { class: "pc-campo s12" }, [h("label", null, ["Empaque", h("span", { class: "req", text: " *" })]),
-      segmentos(opciones.empaques.map(function (x) { return [x, x === "Paqueteria" ? "Paquetería" : x]; }), d.empaque,
-        function (v) { d.empaque = v; cambio(); pintarContenido(); }, marcar && !d.empaque)]));
     var formas = [h("option", { value: "", text: "Sin especificar" })];
     Object.keys(opciones.formas_entrega).forEach(function (k) { formas.push(h("option", { value: k, text: opciones.formas_entrega[k] })); });
     var selForma = h("select", { id: "pc_f_forma", onchange: function () { d.forma = this.value; cambio(); } }, formas);
@@ -1335,9 +1692,9 @@
       h("input", { type: "time", id: "pc_f_h1", value: d.hora1, oninput: function () { d.hora1 = this.value; cambio(); } })]));
     f.appendChild(h("div", { class: "pc-campo s3" }, [h("label", { for: "pc_f_h2", text: "Hasta" }),
       h("input", { type: "time", id: "pc_f_h2", value: d.hora2, oninput: function () { d.hora2 = this.value; cambio(); } })]));
-    f.appendChild(h("div", { class: "pc-campo s6" }, [h("label", null, ["¿La entrega lleva factura o recibo?", h("span", { class: "req", text: " *" })]),
-      segmentos([["1", "Sí"], ["2", "No"]], d.adjunta_factura, function (v) { d.adjunta_factura = v; cambio(); pintarContenido(); }, marcar && !d.adjunta_factura)]));
     c.appendChild(f);
+    c.appendChild(obligatorio("pc_et_factura", "¿La entrega lleva factura o recibo?", segmentos([["1", "Sí"], ["2", "No"]], d.adjunta_factura,
+      function (v) { d.adjunta_factura = v; cambio(); pintarContenido(); }, marcar && !d.adjunta_factura), marcar && !d.adjunta_factura));
     if (d.adjunta_factura === "2") {
       c.appendChild(h("div", { class: "pc-info", text: "Se registrará en el pedido la «Autorización de entrega sin factura o recibo»." }));
     }
@@ -1449,16 +1806,26 @@
         placeholder: "Indicaciones generales para producción, embarques o facturación (opcional).",
         oninput: function () { e.observaciones = this.value; cambio(); } })]));
 
-    var faltan = pendientes();
+    //El pedido se guarda desde el resumen (un solo botón Guardar en toda la pantalla)
+    var falta = faltantes();
     var nav = h("div", { class: "pc-nav" });
     nav.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-sec", onclick: atras }, [ico("fa-arrow-left"), " Atrás"]));
-    if (faltan.length) {
-      nav.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-osc", onclick: function () { avanzarA("revisar"); } },
+    if (falta.length) {
+      nav.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-osc", onclick: function () { irAFalta(falta[0].paso); } },
         [ico("fa-exclamation-circle"), " Completar lo que falta"]));
     } else {
-      nav.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-pri pc-btn-lg", id: "pc_guardar", onclick: guardar }, [ico("fa-check"), " Guardar pedido"]));
+      nav.appendChild(h("span", { class: "pc-nav-listo" }, [ico("fa-check-circle"), " Todo está completo: guarde desde el resumen."]));
     }
+    nav.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-txt pc-ir-resumen", onclick: irAResumen }, ["Ver resumen y guardar ", ico("fa-arrow-down")]));
     c.appendChild(nav);
+  }
+
+  //En pantallas angostas el resumen queda abajo del paso
+  function irAResumen() {
+    var r = $("pc_resumen");
+    r.scrollIntoView({ behavior: "smooth", block: "start" });
+    var g = $("pc_guardar");
+    if (g) setTimeout(function () { try { g.focus({ preventScroll: true }); } catch (e) { g.focus(); } }, 350);
   }
 
   // ===================================================================== resumen lateral
@@ -1477,19 +1844,47 @@
   }
 
   function pintarResumen() {
+    //Se repinta con cada cambio: la lista de productos conserva hasta dónde se había bajado
+    var previa = $("pc_resumen").querySelector(".pc-res-prod");
+    var arribaLista = previa ? previa.scrollTop : 0;
     var a = vaciar($("pc_resumen"));
     if (!estado) return;
     var t = totales();
+    var ps = estado.productos;
     var tarjeta = h("div", { class: "pc-tarjeta" });
-    tarjeta.appendChild(h("h3", null, ["Resumen", estado.tipo ? h("span", { class: "pc-chip azul", style: "margin: 0;", text: nombreTipo(estado.tipo) }) : null]));
+    tarjeta.appendChild(h("h3", null, ["Resumen del pedido", estado.tipo ? h("span", { class: "pc-chip azul", style: "margin: 0;", text: nombreTipo(estado.tipo) }) : null]));
     var cl = estado.cliente;
     if (estado.tipo !== 4) {
       tarjeta.appendChild(h("div", { class: "pc-res-dato" }, [h("span", { text: "Cliente" }),
         h("span", { title: cl.modo === "nuevo" ? cl.nuevo.nombre : cl.nombre, text: cl.modo === "nuevo" ? (cl.nuevo.nombre || "—") + " (nuevo)" : cl.modo === "existente" ? cl.nombre : "—" })]));
-    } else {
+      var en = estado.entrega;
+      var entregaTxt = [en.ciudad, en.empaque === "Paqueteria" ? "Paquetería" : en.empaque].filter(Boolean).join(" · ");
+      tarjeta.appendChild(h("div", { class: "pc-res-dato" }, [h("span", { text: "Entrega" }), h("span", { title: entregaTxt, text: entregaTxt || "—" })]));
+    } else if (estado.tipo) {
       tarjeta.appendChild(h("div", { class: "pc-res-dato" }, [h("span", { text: "Cliente" }), h("span", { text: "EXISTENCIAS PG" })]));
     }
-    tarjeta.appendChild(h("div", { class: "pc-res-dato" }, [h("span", { text: "Productos" }), h("span", { text: estado.productos.length + " · " + t.piezas.toLocaleString("es-MX") + " pzas." })]));
+
+    //Productos: lista corta (cada uno abre la ventana con su detalle) y el botón para ver y editar todo
+    tarjeta.appendChild(h("div", { class: "pc-res-prod-cab" }, [h("span", { text: "Productos" }),
+      h("span", { text: ps.length + " · " + t.piezas.toLocaleString("es-MX") + " pzas." })]));
+    if (ps.length) {
+      var ul = h("ul", { class: "pc-res-prod", "aria-label": "Productos del pedido" });
+      ps.forEach(function (l) {
+        var mal = l.inactivo || !/^\d+$/.test(String(l.cantidad)) || +l.cantidad < 1;
+        ul.appendChild(h("li", null, h("button", { type: "button", class: mal ? "mal" : "", title: "Ver y editar «" + nombreLinea(l) + "»",
+          onclick: function () { abrirProductos(l.id); } }, [
+          h("span", { class: "cant", text: String(l.cantidad || "?") }),
+          h("span", { class: "principal" }, [h("span", { class: "nombre", text: nombreLinea(l) }), h("span", { class: "pc-codigo", text: l.codigo })]),
+          h("span", { class: "imp", text: l.precio === null ? "sin precio" : dinero((l.precio || 0) * (+l.cantidad || 0)) })
+        ])));
+      });
+      tarjeta.appendChild(ul);
+      tarjeta.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-sec pc-btn-bloque pc-res-ver", onclick: function () { abrirProductos(null); } },
+        [ico("fa-list"), " Ver y editar productos"]));
+    } else {
+      tarjeta.appendChild(h("p", { class: "pc-res-nota", style: "text-align: left;", text: "Aún no hay productos." }));
+    }
+
     tarjeta.appendChild(h("div", { class: "pc-totales" }, [
       h("div", null, [h("span", { text: "Subtotal" }), h("span", { text: dinero(t.subtotal) })]),
       h("div", null, [h("span", { text: "IVA 16%" }), h("span", { text: dinero(t.iva) })]),
@@ -1497,24 +1892,121 @@
       h("small", { text: "Estimado con los precios del catálogo." + (t.sinPrecio ? " " + t.sinPrecio + " producto(s) sin precio." : "") })
     ]));
 
-    if (estado.tipo) {
-      var lista = h("ul", { class: "pc-check" });
-      pasosActivos().forEach(function (p) {
-        if (p.id === "revisar" || p.id === "tipo") return;
-        var ok = !validar(p.id).length;
-        var opcional = p.id === "detalle";
-        lista.appendChild(h("li", null, [ico(ok ? "fa-check-circle" : estado.visitados[p.id] ? "fa-exclamation-circle" : "fa-circle-o"),
-          h("button", { type: "button", onclick: function () { if (estado.visitados[p.id]) irA(p.id); else avanzarA(p.id); } }, p.titulo + (opcional ? " (opcional)" : ""))]));
+    //Lo que falta para guardar, según el tipo de pedido (cada renglón lleva a su paso)
+    var falta = faltaParaGuardar();
+    if (falta.length) {
+      var MAX_FALTA = 7;
+      var lf = h("ul");
+      falta.slice(0, MAX_FALTA).forEach(function (x) {
+        lf.appendChild(h("li", null, h("button", { type: "button", onclick: function () { irAFalta(x.paso); } },
+          [h("b", { text: x.titulo + ":" }), " " + x.texto])));
       });
-      tarjeta.appendChild(lista);
-      //En «Revisar» el único botón para guardar es el del final de la revisión
-      if (estado.paso !== "revisar") {
-        tarjeta.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-osc", style: "width: 100%;", onclick: function () { avanzarA("revisar"); } },
-          ["Revisar y guardar ", ico("fa-arrow-right")]));
-      }
+      if (falta.length > MAX_FALTA) lf.appendChild(h("li", { class: "mas", text: "y " + (falta.length - MAX_FALTA) + " más" }));
+      tarjeta.appendChild(h("div", { class: "pc-res-falta", id: "pc_res_falta" }, [h("div", { class: "tit" }, [ico("fa-exclamation-circle"), " Para guardar falta:"]), lf]));
+    } else {
+      tarjeta.appendChild(h("div", { class: "pc-res-listo" }, [ico("fa-check-circle"), " Todo lo obligatorio está completo."]));
     }
+    tarjeta.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-pri pc-btn-lg pc-btn-bloque" + (falta.length ? " pc-btn-apagado" : ""), id: "pc_guardar",
+      "aria-disabled": falta.length ? "true" : null, "aria-describedby": falta.length ? "pc_res_falta" : null, onclick: guardar }, [ico("fa-check"), " Guardar pedido"]));
+    tarjeta.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-txt pc-btn-bloque pc-res-imprimir", disabled: !estado.tipo, onclick: imprimir },
+      [ico("fa-print"), " Imprimir vista previa"]));
+    tarjeta.appendChild(practica
+      ? h("p", { class: "pc-res-nota pc-res-practica" }, [ico("fa-graduation-cap"), " Modo práctica: este botón no guarda el pedido."])
+      : h("p", { class: "pc-res-nota", text: "El No. de control y el No. de pedido se asignan al guardar." }));
     a.appendChild(tarjeta);
+    if (arribaLista) { var nueva = a.querySelector(".pc-res-prod"); if (nueva) nueva.scrollTop = arribaLista; }
   }
+
+  // ===================================================================== vista previa para imprimir
+
+  //Arma en #pc_impresion una hoja con todo lo capturado (solo se ve al imprimir)
+  function armarImpresion() {
+    var z = vaciar($("pc_impresion"));
+    if (!estado || !estado.tipo) return false;
+    var e = estado, ex = e.tipo === 4, t = totales();
+    function fila(et, v) { return h("tr", null, [h("th", { text: et }), h("td", { text: String(v || "—") })]); }
+    function seccion(tit, filas) { z.appendChild(h("h2", { text: tit })); z.appendChild(h("table", { class: "datos" }, h("tbody", null, filas))); }
+    function dir(o) { return [[o.calle, o.numero].filter(Boolean).join(" "), o.interior ? "Int. " + o.interior : "", o.colonia, o.ciudad, o.estado, o.cp ? "C.P. " + o.cp : ""].filter(Boolean).join(", "); }
+
+    z.appendChild(h("div", { class: "marca", text: practica ? "PRÁCTICA · NO ES UN PEDIDO" : "VISTA PREVIA · PEDIDO SIN GUARDAR" }));
+    z.appendChild(h("h1", { text: "Pedido " + nombreTipo(e.tipo) }));
+    z.appendChild(h("p", { class: "sub", text: "Impreso el " + new Date().toLocaleString("es-MX") + " por " + usuario.nombre +
+      ". El No. de control y el No. de pedido se asignan al guardar." }));
+
+    var cl = e.cliente;
+    seccion("Cliente", ex ? [fila("Cliente", "EXISTENCIAS PG")] : cl.modo === "nuevo"
+      ? [fila("Cliente nuevo", cl.nuevo.nombre), fila("No. de cliente", cl.nuevo.numero), fila("RFC", cl.nuevo.rfc), fila("Teléfono", cl.nuevo.telefono),
+        fila("Correo", cl.nuevo.email), fila("Dirección", dir({ calle: cl.nuevo.calle, numero: cl.nuevo.numero_ext, interior: cl.nuevo.interior, colonia: cl.nuevo.colonia,
+          ciudad: cl.nuevo.ciudad, estado: cl.nuevo.estado, cp: cl.nuevo.cp }))]
+      : [fila("Cliente", cl.nombre), fila("No. de cliente", cl.numero), fila("RFC", cl.rfc), fila("Ciudad", cl.ciudad)]);
+    if (!ex) {
+      var f = e.facturacion;
+      seccion("Facturación", [fila("Razón social", f.razon), fila("RFC", f.rfc), fila("Dirección", dir(f)), fila("Teléfono", f.telefono), fila("Correo", f.email)]);
+      var en = e.entrega;
+      seccion("Entrega", [fila("Dirección", dir(en)), fila("Referencias", en.referencia), fila("Recibe", [en.contacto, en.telefono, en.email].filter(Boolean).join(" · ")),
+        fila("Empaque", en.empaque === "Paqueteria" ? "Paquetería" : en.empaque), fila("Forma", [opciones.formas_entrega[en.forma], en.detalle].filter(Boolean).join(" · ")),
+        fila("Horario", en.hora1 || en.hora2 ? (en.hora1 || "—") + " a " + (en.hora2 || "—") : ""),
+        fila("Factura o recibo", en.adjunta_factura === "1" ? "Sí" : en.adjunta_factura === "2" ? "No (autorización de entrega sin factura o recibo)" : "")]);
+      var d = e.detalle;
+      seccion("Detalle y pago", [fila("Condiciones", d.condiciones), fila("Asesor", d.asesor), fila("Levantó", d.levanto), fila("Medio", d.medio), fila("LAB", d.lab),
+        fila("Autorización", d.autorizacion), fila("Reglamentos", d.reglamentos), fila("Método de pago", opciones.metodos_pago[d.metodo_pago] || d.metodo_pago),
+        fila("Forma de pago", d.forma_pago), fila("Uso de CFDI", d.uso_cfdi.replace(/\s+/g, " ")),
+        fila("Envío a enlace", [d.fecha_envio_enlace, d.factura ? "Factura " + d.factura : "", d.otros].filter(Boolean).join(" · "))]);
+    }
+    var docs = docsDelTipo();
+    if (docs) {
+      seccion("Documentos", docs.requeridos.concat(docs.opcionales).map(function (c) {
+        return fila(nombreDoc(c), archivos[c] ? archivos[c].name : docs.requeridos.indexOf(c) >= 0 ? "FALTA (requerido)" : "Sin archivo");
+      }));
+    }
+
+    z.appendChild(h("h2", { text: "Productos (" + e.productos.length + " · " + t.piezas.toLocaleString("es-MX") + " piezas)" }));
+    z.appendChild(h("table", { class: "prod" }, [
+      h("thead", null, h("tr", null, [h("th", { text: "#" }), h("th", { text: "Código" }), h("th", { text: "Producto" }), h("th", { class: "num", text: "Cant." }),
+        h("th", { class: "num", text: "Precio" }), h("th", { class: "num", text: "Importe" })])),
+      h("tbody", null, e.productos.length ? e.productos.map(function (l, i) {
+        return h("tr", null, [h("td", { text: String(i + 1) }), h("td", { text: l.codigo }),
+          h("td", null, [h("div", { text: nombreLinea(l) }),
+            String(l.descripcion || "").trim() && l.nombre ? h("div", { class: "nota", text: "En catálogo: " + l.nombre }) : null,
+            l.observacion ? h("div", { class: "nota", text: "Nota para producción: " + l.observacion }) : null,
+            l.inactivo ? h("div", { class: "nota", text: "Ya no está activo en el catálogo" }) : null]),
+          h("td", { class: "num", text: String(l.cantidad) }), h("td", { class: "num", text: l.precio === null ? "—" : dinero(l.precio) }),
+          h("td", { class: "num", text: dinero((l.precio || 0) * (+l.cantidad || 0)) })]);
+      }) : h("tr", null, h("td", { colspan: 6, text: "Sin productos" }))),
+      h("tfoot", null, [
+        h("tr", null, [h("td", { colspan: 5, class: "num", text: "Subtotal" }), h("td", { class: "num", text: dinero(t.subtotal) })]),
+        h("tr", null, [h("td", { colspan: 5, class: "num", text: "IVA 16%" }), h("td", { class: "num", text: dinero(t.iva) })]),
+        h("tr", { class: "total" }, [h("td", { colspan: 5, class: "num", text: "Total estimado" }), h("td", { class: "num", text: dinero(t.total) })])
+      ])
+    ]));
+    if (t.sinPrecio) z.appendChild(h("p", { class: "sub", text: t.sinPrecio + " producto(s) sin precio en el catálogo: se guardan con precio 0." }));
+    if (String(e.observaciones || "").trim()) {
+      z.appendChild(h("h2", { text: "Observaciones" }));
+      z.appendChild(h("p", { class: "obs", text: e.observaciones }));
+    }
+    var falta = faltantes();
+    if (falta.length) {
+      z.appendChild(h("h2", { text: "Para guardar falta" }));
+      z.appendChild(h("ul", null, falta.map(function (x) { return h("li", { text: x.titulo + ": " + x.texto }); })));
+    }
+    return true;
+  }
+
+  //La clase pc-imprime hace que al imprimir salga solo la hoja (sin ella se imprime la página como siempre)
+  function prepararImpresion() {
+    var ok = armarImpresion();
+    document.body.classList.toggle("pc-imprime", ok);
+    return ok;
+  }
+
+  function imprimir() {
+    if (!prepararImpresion()) return;
+    window.print();
+  }
+
+  //También con Ctrl+P: la hoja sale con lo capturado en ese momento
+  window.addEventListener("beforeprint", prepararImpresion);
+  window.addEventListener("afterprint", function () { document.body.classList.remove("pc-imprime"); });
 
   // ===================================================================== guardar
 
@@ -1548,9 +2040,20 @@
   }
 
   function guardar() {
-    if (guardando) return;
+    if (guardando || !estado) return;
+    if (practica) {
+      aviso("Está en modo práctica: este pedido no se guarda. Para capturar uno real, use «Salir de la práctica».", "", 7000);
+      return;
+    }
     var faltan = pendientes();
-    if (faltan.length) { avanzarA("revisar"); return; }
+    if (faltan.length) {
+      //Se marcan todos los pasos incompletos y se lleva al primero
+      faltan.forEach(function (p) { errores[p] = validar(p); });
+      var n = faltaParaGuardar().length;
+      aviso("Aún no se puede guardar: falta" + (n === 1 ? " 1 dato" : "n " + n + " datos") + ". Están en «Para guardar falta», en el resumen.", "error", 6000);
+      irAFalta(faltan[0]);
+      return;
+    }
     var envio = { clave: estado.clave, segundos: Math.round((Date.now() - (estado.inicio || estado.creado)) / 1000), datos: JSON.stringify(datosEnvio()) };
     var docs = docsDelTipo();
     var peso = 0;
@@ -1580,6 +2083,7 @@
   function pintarExito(r) {
     var tipo = nombreTipo(estado.tipo);
     var url = "list_pedidos.php?pedido=" + encodeURIComponent(r.idpedido);
+    cerrarProductos();
     estado = null;
     archivos = {};
     errores = {};
@@ -1612,7 +2116,9 @@
     errores = {};
     clienteDatos = null;
     recientes = null; //tras guardar, el último cliente usado debe aparecer
-    filtros = { texto: "", tipo: "", modelo: "", tamano: "", color: "" };
+    filtros = { texto: "", familia: "", modelo: "", tamano: "", color: "" };
+    historial = { clave: "", pedidos: null, cargando: false, error: "", abierto: false, ver: {} };
+    cerrarProductos();
     pintarTodo();
   }
 
@@ -1623,6 +2129,7 @@
     archivos = {};
     errores = {};
     clienteDatos = null;
+    cerrarProductos();
     sincronizarLineas();
     pintarTodo();
     cargarCliente(false);
@@ -1631,11 +2138,123 @@
 
   $("pc_atras").addEventListener("click", atras);
   $("pc_siguiente").addEventListener("click", siguiente);
+  $("pc_ir_resumen").addEventListener("click", irAResumen);
+  //La hoja para imprimir va directo en <body>: al imprimir se oculta todo lo demás (menú, encabezado, la captura)
+  document.body.appendChild($("pc_impresion"));
   $("pc_descartar").addEventListener("click", function () {
+    if (practica) {
+      //En la práctica solo se empieza otro pedido de prueba: el borrador real no se toca
+      if (!confirm("Se borrará el pedido de práctica. ¿Continuar?")) return;
+      nuevaPractica();
+      return;
+    }
     if (!confirm("Se borrará todo lo capturado de este pedido. ¿Continuar?")) return;
     borrarBorrador();
     empezar();
   });
+
+  // ===================================================================== modo práctica (guía)
+
+  //Empieza un pedido de prueba. Su clave se registra en el servidor, que se niega a guardar un pedido con ella:
+  //aunque algo fallara en la página, la práctica no puede convertirse en un pedido real.
+  function nuevaPractica() {
+    cerrarProductos();
+    estado = estadoNuevo();
+    estado.practica = true;
+    archivos = {};
+    errores = {};
+    clienteDatos = null;
+    filtros = { texto: "", familia: "", modelo: "", tamano: "", color: "" };
+    historial = { clave: "", pedidos: null, cargando: false, error: "", abierto: false, ver: {} };
+    api("practica", { clave: estado.clave });
+    pintarTodo();
+  }
+
+  function iniciarPractica() {
+    if (!opciones || guardando) return false;
+    if (!practica) {
+      //Lo último del pedido real queda escrito ya (el guardado con retraso no corre durante la práctica)
+      escribirBorrador();
+      practica = { estado: estado, archivos: archivos, errores: errores, clienteDatos: clienteDatos, filtros: filtros, historial: historial,
+        borradorPendiente: borradorPendiente, restaurarVisible: !$("pc_restaurar").hidden };
+      $("pc_restaurar").hidden = true;
+      //Un «Deshacer» de antes de la práctica no debe aplicarse sobre ella
+      vaciar($("pc-avisos"));
+      raiz.classList.add("pc-en-practica");
+      $("pc_practica").hidden = false;
+    }
+    nuevaPractica();
+    return true;
+  }
+
+  //Descarta la práctica y devuelve al usuario exactamente lo que tenía (mensaje: aviso propio de la guía)
+  function terminarPractica(mensaje) {
+    if (!practica) return;
+    cerrarProductos();
+    var r = practica;
+    practica = null;
+    estado = r.estado;
+    archivos = r.archivos;
+    errores = r.errores;
+    clienteDatos = r.clienteDatos;
+    filtros = r.filtros;
+    historial = r.historial;
+    borradorPendiente = r.borradorPendiente;
+    $("pc_restaurar").hidden = !r.restaurarVisible;
+    $("pc_practica").hidden = true;
+    raiz.classList.remove("pc-en-practica");
+    vaciar($("pc-avisos"));
+    pintarTodo();
+    window.scrollTo(0, 0);
+    aviso(typeof mensaje === "string" ? mensaje : "Salió de la práctica. Nada de lo que capturó en ella se guardó.", "ok", 5000);
+  }
+
+  //Lo que la guía (scripts/pedido_captura_guia.js) puede consultar y hacer. Va en el elemento #pc, no en window.
+  raiz.pcGuia = {
+    listo: function () { return !!opciones; },
+    usuarioId: function () { return usuario ? usuario.id : 0; },
+    enPractica: function () { return !!practica; },
+    //Un pedido a medias en pantalla o un borrador que aún no decide si continuar
+    teniaPedido: function () { return !!(practica && ((practica.estado && practica.estado.tipo) || practica.borradorPendiente)); },
+    iniciarPractica: iniciarPractica,
+    terminarPractica: terminarPractica,
+    estado: function () { return estado; },
+    paso: function () { return estado ? estado.paso : ""; },
+    tienePaso: function (id) { return !!estado && indicePaso(id) >= 0; },
+    irA: function (id) { if (estado && indicePaso(id) >= 0 && estado.paso !== id) irA(id); },
+    siguiente: function () { if (estado) siguiente(); },
+    ventanaAbierta: function () { return modalAbierto; },
+    //«Hacerlo por mí»: lo mínimo de cada paso, solo dentro de la práctica
+    hacer: function (que) {
+      if (!practica || !estado) return;
+      if (que === "tipo") { elegirTipo(1); return; }
+      if (que === "cliente") {
+        if (recientes && recientes.clientes && recientes.clientes.length) { elegirCliente(recientes.clientes[0]); return; }
+        estado.cliente.modo = "nuevo";
+        estado.cliente.nuevo.nombre = "CLIENTE DE PRÁCTICA";
+        cambio();
+        siguiente();
+        return;
+      }
+      if (que === "producto") {
+        cargarCatalogo().then(function (cat) {
+          if (!cat || !practica) return;
+          var p = cat.lista.filter(function (x) { return x.precio > 0; })[0] || cat.lista[0];
+          if (estado.paso !== "productos") irA("productos");
+          if (p) agregarProducto(p);
+        });
+        return;
+      }
+      if (que === "entrega") {
+        var en = estado.entrega;
+        if (!en.empaque) en.empaque = opciones.empaques[0];
+        if (!en.adjunta_factura) en.adjunta_factura = "1";
+        cambio();
+        if (estado.paso === "entrega") pintarContenido();
+      }
+    }
+  };
+  $("pc_practica_salir").addEventListener("click", terminarPractica);
   window.addEventListener("beforeunload", function (e) {
     if (guardando) { e.preventDefault(); e.returnValue = ""; }
   });
@@ -1670,5 +2289,7 @@
     }
     //El catálogo se descarga mientras el usuario elige tipo y cliente
     setTimeout(cargarCatalogo, 400);
+    //Aviso para la guía paso a paso
+    raiz.dispatchEvent(new CustomEvent("pc:listo"));
   });
 })();

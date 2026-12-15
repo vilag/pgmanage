@@ -7,7 +7,7 @@ Class Accesos
 	//Clave de la categoría con acceso total que no se puede perder
 	const CATEGORIA_ADMIN='admin_sistema';
 	//Nivel técnico por encima del administrador: todo lo del administrador más las herramientas de desarrollo
-	//(refrescar QA). Un administrador no puede editar a un developer ni asignar esta categoría.
+	//(flujos del sistema, panel de administración). Un administrador no puede editar a un developer ni asignar esta categoría.
 	const CATEGORIA_DEVELOPER='developer';
 	//Categorías con nivel de administrador (acceso total)
 	const CATEGORIAS_NIVEL_ADMIN=array('developer','admin_sistema');

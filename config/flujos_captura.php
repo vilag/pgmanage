@@ -16,10 +16,10 @@ require_once __DIR__."/zona_horaria.php";
 
 if (!function_exists('flujo_iniciar'))
 {
-	//Vistas y peticiones que nunca se capturan: el propio módulo y el refresco de QA
+	//Vistas y peticiones que nunca se capturan: el propio módulo y el panel de administración
 	function flujo_excluidos()
 	{
-		return array('flujos.php', 'ajax/flujos.php', 'ajax/flujos_evento.php', 'qa_refresco.php', 'ajax/qa_refresco.php',
+		return array('flujos.php', 'ajax/flujos.php', 'ajax/flujos_evento.php',
 			'panel_admin.php', 'ajax/panel_admin.php');
 	}
 

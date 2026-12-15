@@ -1,9 +1,9 @@
 -- Usuario "developer" con categoría Developer: todo lo del administrador del sistema más las herramientas de
--- desarrollo (Refrescar QA y Flujos del sistema). Requiere 2026_10_29_developer.sql.
+-- desarrollo (Flujos del sistema y demás herramientas de developer). Requiere 2026_10_29_developer.sql.
 --
 -- Se crea como copia del administrador del sistema (idusuario 1): mismas columnas (lugar, área, etc.) y mismos
 -- permisos del sistema anterior (usuario_permiso). Usa el ID 9000 para no chocar con los usuarios que se creen
--- en producción (el refresco de QA repone las cuentas developer por su ID).
+-- en producción.
 --
 -- ANTES DE EJECUTAR: cambie la contraseña de la línea SET (mínimo 12 caracteres). Si la deja igual no se crea nada.
 -- NO guarde este archivo con la contraseña escrita (el repositorio es público).

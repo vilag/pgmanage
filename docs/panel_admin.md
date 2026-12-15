@@ -123,9 +123,8 @@ directorio temporal del servidor.
 
 ## QA
 
-*Refrescar QA* conserva `admin_totp` (como las demás tablas de cuentas), así que los developers no tienen que volver a
-inscribirse. QA debe tener su propio `config/entorno_admin.php`: con la llave de producción también funcionarían allí
-los secretos copiados.
+QA debe tener su propio `config/entorno_admin.php`, con una llave distinta a la de producción: si se copiaran datos de
+producción a QA, los secretos de `admin_totp` no funcionarían allí.
 
 ## Archivos
 

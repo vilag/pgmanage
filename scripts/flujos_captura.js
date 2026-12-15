@@ -40,7 +40,7 @@
 		var ruta = a.pathname.replace(/^\/?/, "/");
 		var i = ruta.lastIndexOf("/ajax/");
 		var archivo = i >= 0 ? ruta.substring(i + 1) : ruta.split("/").pop();
-		if (/^ajax\/(flujos|qa_refresco)/.test(archivo)) {
+		if (/^ajax\/flujos/.test(archivo)) {
 			return null;
 		}
 		var op = /[?&]op=([\w\-]+)/.exec(a.search);

@@ -1,6 +1,3 @@
-# Configuración del módulo "Refrescar QA": contiene credenciales de producción y solo existe en QA
-config/entorno_qa.php
-
 # Panel de administración: llave de cifrado del segundo factor y código de inscripción (secretos de cada servidor)
 config/entorno_admin.php
 

@@ -200,7 +200,7 @@
                 <?php if (tiene_acceso('pedidos_nuevo') || tiene_acceso('pedidos_todos') || tiene_acceso('pedidos_reportes')) { ?>
                   <li><a><i class="fa fa-tasks"></i> Pedidos <span class="fa fa-chevron-down"></span></a>
                     <ul class="nav child_menu">
-                      <?php if (tiene_acceso('pedidos_nuevo')) { ?><li><a href="sale_product.php">Nuevo</a></li><?php } ?>
+                      <?php if (tiene_acceso('pedidos_nuevo')) { ?><li><a href="<?php echo isset($url_pedido_nuevo) ? $url_pedido_nuevo : 'sale_product.php'; ?>">Nuevo</a></li><?php } ?>
                       <?php if (tiene_acceso('pedidos_todos')) { ?><li><a href="list_pedidos.php">Todos</a></li><?php } ?>
                       <?php if (tiene_acceso('pedidos_reportes')) { ?><li><a href="reportes.php">Reportes</a></li><?php } ?>
                     </ul>
@@ -269,7 +269,6 @@
                 <?php } ?>
 
                 <?php if (!empty($ctx_menu['es_developer'])) { ?>
-                  <li><a href="qa_refresco.php"><i class="fa fa-database"></i> Refrescar QA</a></li>
                   <li><a href="flujos.php"><i class="fa fa-sitemap"></i> Flujos del sistema</a></li>
                   <li><a href="soporte.php"><i class="fa fa-inbox"></i> Soporte (chat)</a></li>
                   <li><a href="panel_admin.php"><i class="fa fa-shield"></i> Panel de administración</a></li>

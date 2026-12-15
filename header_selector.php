@@ -84,6 +84,11 @@ if (!function_exists('tiene_acceso'))
   }
 }
 
+//Captura de pedidos del enlace "Nuevo": la nueva (pedido_captura.php) si un developer la activó para todos en el Panel
+//de administración (pestaña Pedidos); los developers siempre la ven. Lee la copia en archivo de los ajustes.
+$ajustes_menu=ajustes_sistema();
+$url_pedido_nuevo=(!empty($ctx_menu['es_developer']) || !empty($ajustes_menu['pedido_nuevo_activo'])) ? 'pedido_captura.php' : 'sale_product.php';
+
 if ($usar_menu_nuevo) {
   require 'header_nuevo.php';
 } else {

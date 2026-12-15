@@ -149,6 +149,7 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_soporte" role="tab"><i class="fa fa-headphones"></i> Chat de soporte</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_mantenimiento" role="tab"><i class="fa fa-wrench"></i> Mantenimiento</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_login" role="tab"><i class="fa fa-key"></i> Seguridad del login</a></li>
+                        <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_pedidos" role="tab"><i class="fa fa-file-text-o"></i> Pedidos</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_flujos" role="tab"><i class="fa fa-sitemap"></i> Flujos</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_bitacora" role="tab" id="pa_ver_bitacora"><i class="fa fa-history"></i> Bitácora</a></li>
                       </ul>
@@ -167,6 +168,7 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                         <form class="tab-pane fade pa_seccion" id="pa_tab_soporte" role="tabpanel" data-seccion="soporte"></form>
                         <form class="tab-pane fade pa_seccion" id="pa_tab_mantenimiento" role="tabpanel" data-seccion="mantenimiento"></form>
                         <form class="tab-pane fade pa_seccion" id="pa_tab_login" role="tabpanel" data-seccion="login"></form>
+                        <form class="tab-pane fade pa_seccion" id="pa_tab_pedidos" role="tabpanel" data-seccion="pedidos"></form>
 
                         <form class="tab-pane fade pa_seccion" id="pa_tab_flujos" role="tabpanel">
                           <div id="pa_flujos_inactivo" class="pa_nota" style="display: none;">El módulo Flujos no está activo en este servidor (falta config/entorno_dev.php).</div>

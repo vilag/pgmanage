@@ -37,6 +37,9 @@ if (!function_exists('ajustes_definiciones'))
 			'sesion_inactividad_minutos'=>array('tipo'=>'entero', 'defecto'=>0, 'min'=>0, 'max'=>1440, 'min_activo'=>5, 'seccion'=>'login',
 				'etiqueta'=>'Cerrar la sesión tras minutos sin actividad',
 				'ayuda'=>'0 = desactivado. Recomendado: 60 a 120. Revisar si hay mensajes nuevos en el chat no cuenta como actividad.'),
+			'pedido_nuevo_activo'=>array('tipo'=>'bool', 'defecto'=>0, 'seccion'=>'pedidos', 'critico'=>true,
+				'etiqueta'=>'Usar la captura nueva de pedidos para todos',
+				'ayuda'=>'El enlace "Nuevo" del menú abre la captura nueva (pedido_captura.php) en lugar de sale_product.php. Los developers siempre la ven. La captura anterior sigue disponible desde la nueva.'),
 		);
 	}
 

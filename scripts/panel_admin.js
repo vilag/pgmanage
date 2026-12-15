@@ -163,7 +163,7 @@
   function bloquear(mensaje) {
     clearInterval(reloj);
     datos = null;
-    ["pa_tab_soporte", "pa_tab_mantenimiento", "pa_tab_login"].forEach(function (id) { el(id).innerHTML = ""; });
+    ["pa_tab_soporte", "pa_tab_mantenimiento", "pa_tab_login", "pa_tab_pedidos"].forEach(function (id) { el(id).innerHTML = ""; });
     el("pa_tab_flujos").reset();
     el("pa_tbl_bitacora").innerHTML = "";
     el("pa_menu_estado").textContent = "";
@@ -183,7 +183,7 @@
       el("pa_verificacion").style.display = "none";
       el("pa_contenido").style.display = "";
       pintarMenu();
-      ["soporte", "mantenimiento", "login"].forEach(pintarSeccion);
+      ["soporte", "mantenimiento", "login", "pedidos"].forEach(pintarSeccion);
       pintarFlujos();
       contar(r.restante);
     });
@@ -247,6 +247,25 @@
       form.appendChild(aviso);
     }
 
+    if (seccion == "pedidos") {
+      var nueva = datos.ajustes.pedido_nuevo_activo == 1;
+      var nota = crear("div", "pa_nota");
+      nota.style.marginBottom = "12px";
+      nota.appendChild(crear("span", "pa_estado " + (nueva ? "no" : "si"), nueva ? "Captura nueva" : "Captura anterior"));
+      nota.appendChild(document.createTextNode(nueva
+        ? " Todos los usuarios capturan en pedido_captura.php."
+        : " Los usuarios capturan en sale_product.php; solo los developers ven la captura nueva."));
+      form.appendChild(nota);
+      var probar = crear("a", "", "Abrir la captura nueva");
+      probar.href = "pedido_captura.php";
+      probar.target = "_blank";
+      probar.rel = "noopener";
+      var p = crear("p", "pa_nota");
+      p.appendChild(probar);
+      p.appendChild(document.createTextNode(" · ver docs/pedido_captura.md antes de activarla"));
+      form.appendChild(p);
+    }
+
     claves.forEach(function (k) {
       var d = datos.definiciones[k];
       var valor = datos.ajustes[k];
@@ -294,7 +313,7 @@
   }
 
   //Guardar una sección: solo los campos que cambiaron, todos juntos (o todos o ninguno)
-  ["soporte", "mantenimiento", "login"].forEach(function (seccion) {
+  ["soporte", "mantenimiento", "login", "pedidos"].forEach(function (seccion) {
     el("pa_tab_" + seccion).addEventListener("submit", function (e) {
       e.preventDefault();
       var form = this;
@@ -310,6 +329,10 @@
       if (cambios.mantenimiento_activo === "1" &&
           !confirm("Se activará el MODO MANTENIMIENTO: todos los usuarios que no sean developers quedarán fuera del sistema de inmediato.\n\n¿Continuar?")) return;
       if (cambios.soporte_activo === "0" && !confirm("Los usuarios dejarán de ver el botón de soporte. ¿Continuar?")) return;
+      if (cambios.pedido_nuevo_activo === "1" &&
+          !confirm("TODOS los usuarios capturarán pedidos en la captura nueva (pedido_captura.php).\n\n¿Continuar?")) return;
+      if (cambios.pedido_nuevo_activo === "0" &&
+          !confirm("Todos los usuarios regresarán a la captura anterior (sale_product.php). ¿Continuar?")) return;
       msg.textContent = "";
       ocupado(form, true);
       peticion("guardar", { cambios: JSON.stringify(cambios) }).then(function (r) {

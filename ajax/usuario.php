@@ -6,6 +6,8 @@ ini_set('session.cookie_samesite', 'Lax');
 session_start();
 require_once "../modelos/Usuario.php";
 require_once "../config/seguridad.php";
+//Sesiones activas (columna "Sesión" de usuarios_claves.php)
+require_once "../config/sesiones_presencia.php";
 
 $usuario=new Usuario();
 
@@ -71,6 +73,8 @@ switch ($_GET["op"]){
 	    {
 	        //Nuevo id de sesión al iniciar: un id conocido antes del login (fijación de sesión) deja de servir
 	        session_regenerate_id(true);
+	        //Si en este navegador ya había otra sesión abierta (sin cerrar), deja de contar como activa
+	        presencia_cerrar();
 
 	        //Declaramos las variables de sesión
 	        $_SESSION['idusuario']=$fetch->idusuario;
@@ -82,7 +86,9 @@ switch ($_GET["op"]){
 			//Inicio del conteo de inactividad (config/politicas.php)
 			$_SESSION['ultima_actividad']=time();
 			//Un acceso al panel de administración de otra sesión en este navegador no se hereda
-			unset($_SESSION['panel_auth'], $_SESSION['panel_inscripcion'], $_SESSION['ctx_menu']);
+			unset($_SESSION['panel_auth'], $_SESSION['panel_inscripcion'], $_SESSION['ctx_menu'], $_SESSION['presencia'], $_SESSION['presencia_admin']);
+			//Sesión activa desde ya (sin esperar al primer minuto). La categoría se pregunta a la base: el menú aún no existe.
+			presencia_marcar(politicas_es_developer((int)$fetch->idusuario));
 
 	        //Obtenemos los permisos del usuario
 	    	$marcados = $usuario->listarmarcados($fetch->idusuario);
@@ -109,7 +115,9 @@ switch ($_GET["op"]){
 	break;
 
 	case 'salir':
-		//Limpiamos las variables de sesión   
+		//La sesión deja de contar como activa (conserva la última actividad)
+		presencia_cerrar();
+		//Limpiamos las variables de sesión
         session_unset();
         //Destruìmos la sesión
         session_destroy();

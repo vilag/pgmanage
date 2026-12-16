@@ -11,7 +11,7 @@ Se abre desde el menú *Panel de administración* o el enlace *Panel* de la barr
 | Menú | Menú nuevo o anterior para todos los usuarios |
 | Chat de soporte | Activar o desactivar el botón de soporte; mensaje de bienvenida |
 | Mantenimiento | Modo mantenimiento y el mensaje que ven los usuarios |
-| Seguridad del login | Intentos fallidos antes de bloquear, minutos de bloqueo, cierre de sesión por inactividad |
+| Login y sesiones | Intentos fallidos antes de bloquear, minutos de bloqueo, cierre de sesión por inactividad |
 | Flujos | Ajustes de captura del módulo Flujos (antes estaban en `flujos.php`) |
 | Bitácora | Accesos, intentos fallidos y cada cambio con su valor anterior y nuevo |
 
@@ -64,8 +64,16 @@ temporal, sin abrir conexiones extra. Al guardar desde el panel la caché se ren
 - **Si la base no responde** (por ejemplo, por el límite de conexiones del hosting), se usan los últimos ajustes
   guardados en la copia, no los valores por defecto.
 - **Inactividad.** Viene en 0 (desactivado). Con un valor (mínimo 5 min), la sesión que pase ese tiempo sin abrir vistas
-  ni hacer acciones se cierra y el login avisa por qué. La revisión periódica del chat de soporte **no** cuenta como
-  actividad.
+  ni hacer acciones se cierra y el login avisa por qué. Recomendado: 30. Las revisiones automáticas **no** cuentan como
+  actividad: la del chat de soporte, las notificaciones de `list_pedidos.php` (llevan el encabezado `X-Sondeo`) y la
+  columna *Sesión* de Usuarios. Si PHP borra las sesiones antes (`session.gc_maxlifetime` menor que este tiempo; suele
+  ser 24 min), súbalo en la configuración de PHP del hosting.
+- **Sesiones activas** (columna *Sesión* de `usuarios_claves.php`, solo administradores y developers). Cada sesión
+  abierta tiene un archivo vacío en `<carpeta pgmanage_sistema_*>/sesiones`, sin usar la base. Su fecha es la última
+  actividad y se actualiza como máximo una vez por minuto. Una sesión cuenta como activa si tuvo actividad dentro del
+  tiempo de inactividad de arriba, o de `session.gc_maxlifetime` si está en 0. Al cerrar sesión deja de contar enseguida.
+  La pantalla pregunta cada 20 s, solo con la pestaña visible, a `ajax/sesiones_estado.php`, que normalmente no abre la
+  base. Los archivos sin actividad en 7 días se borran solos.
 
 ## Hora local
 
@@ -157,6 +165,7 @@ En cada copia nueva hay que repetirlo, y en la app se agrega otra cuenta para QA
 | `modelos/Seguridad.php` | Conteo de intentos fallidos (login y panel) |
 | `config/ajustes_sistema.php` | Definición de cada ajuste (tipo, límites, textos) y caché |
 | `config/politicas.php` | Aplica mantenimiento e inactividad en todo el sistema |
+| `config/sesiones_presencia.php`, `ajax/sesiones_estado.php` | Sesiones activas para la columna *Sesión* de Usuarios |
 | `config/entorno_admin.ejemplo.php` | Plantilla de `config/entorno_admin.php` |
 | `sql/2026_12_04_panel_admin.sql` | Tablas y valores iniciales |
 | `config/zona_horaria.php`, `sql/2026_12_08_hora_local.sql` | Hora local de México en PHP y MySQL; corrección única de lo guardado en UTC |

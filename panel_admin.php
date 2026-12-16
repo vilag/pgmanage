@@ -167,7 +167,7 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                         <li class="nav-item"><a class="nav-link active" data-toggle="tab" href="#pa_tab_general" role="tab"><i class="fa fa-bars"></i> Menú</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_soporte" role="tab"><i class="fa fa-headphones"></i> Chat de soporte</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_mantenimiento" role="tab"><i class="fa fa-wrench"></i> Mantenimiento</a></li>
-                        <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_login" role="tab"><i class="fa fa-key"></i> Seguridad del login</a></li>
+                        <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_login" role="tab"><i class="fa fa-key"></i> Login y sesiones</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_pedidos" role="tab"><i class="fa fa-file-text-o"></i> Pedidos</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_flujos" role="tab"><i class="fa fa-sitemap"></i> Flujos</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_bitacora" role="tab" id="pa_ver_bitacora"><i class="fa fa-history"></i> Bitácora</a></li>

@@ -40,7 +40,8 @@
 		var ruta = a.pathname.replace(/^\/?/, "/");
 		var i = ruta.lastIndexOf("/ajax/");
 		var archivo = i >= 0 ? ruta.substring(i + 1) : ruta.split("/").pop();
-		if (/^ajax\/flujos/.test(archivo)) {
+		//Tampoco la revisión automática de sesiones de usuarios_claves.php (cada 20 s): llenaría el límite de eventos
+		if (/^ajax\/flujos/.test(archivo) || archivo == "ajax/sesiones_estado.php") {
 			return null;
 		}
 		var op = /[?&]op=([\w\-]+)/.exec(a.search);

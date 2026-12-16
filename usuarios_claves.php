@@ -65,6 +65,14 @@ if (accesos_menu()->es_admin_sistema($_SESSION['idusuario']))
                           <option value="0">Inactivos</option>
                         </select>
                       </div>
+                      <div class="col-md-3 col-sm-12">
+                        <label>Sesión</label>
+                        <select class="form-control" id="filtro_sesion" onchange="filtrar_claves();">
+                          <option value="">Todas</option>
+                          <option value="1">Con sesión activa</option>
+                          <option value="0">Sin sesión</option>
+                        </select>
+                      </div>
                     </div>
 
                     <div style="overflow-x: auto;">
@@ -79,6 +87,7 @@ if (accesos_menu()->es_admin_sistema($_SESSION['idusuario']))
                             <th>Usuario</th>
                             <th>Contraseña</th>
                             <th>Estatus</th>
+                            <th>Sesión</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -96,7 +105,7 @@ if (accesos_menu()->es_admin_sistema($_SESSION['idusuario']))
         .' data-nombre="'.htmlspecialchars($nombre.' ('.$reg->login.')').'"><i class="fa fa-eye"></i> Ver</button>';
       $buscar=mb_strtolower($nombre.' '.$reg->puesto.' '.$reg->login.' '.$reg->categoria.' '.$reg->lugar, 'UTF-8');
 
-      echo '<tr data-estatus="'.($activo ? 1 : 0).'" data-buscar="'.htmlspecialchars($buscar).'">
+      echo '<tr data-estatus="'.($activo ? 1 : 0).'" data-id="'.(int)$reg->idusuario.'" data-buscar="'.htmlspecialchars($buscar).'">
               <td>'.(int)$reg->idusuario.'</td>
               <td>'.htmlspecialchars($nombre).'</td>
               <td>'.htmlspecialchars((string)$reg->puesto).'</td>
@@ -106,16 +115,20 @@ if (accesos_menu()->es_admin_sistema($_SESSION['idusuario']))
               <td style="white-space: nowrap;">'.$clave.'</td>
               <td>'.($activo ? '<span class="badge" style="background-color: #2E7D32; color: #fff;">Activo</span>'
                 : '<span class="badge" style="background-color: #757575; color: #fff;">Inactivo</span>').'</td>
+              <td class="col_sesion" style="white-space: nowrap;"><span style="color: #999;">…</span></td>
             </tr>';
     }
   if ($filas==0) {
-    echo '<tr><td colspan="8" style="text-align: center; color: #999;">Sin usuarios</td></tr>';
+    echo '<tr><td colspan="9" style="text-align: center; color: #999;">Sin usuarios</td></tr>';
   }
 ?>
                         </tbody>
                       </table>
                     </div>
-                    <p style="color: #73879C; font-size: 12px;" id="conteo_claves"></p>
+                    <p style="color: #73879C; font-size: 12px;">
+                      <span id="conteo_claves"></span>
+                      <span id="resumen_sesiones"></span>
+                    </p>
                   </div>
 <?php
 }
@@ -203,12 +216,14 @@ else
       function filtrar_claves() {
         var texto = ($("#filtro_claves").val() || "").toLowerCase().trim();
         var estatus = $("#filtro_estatus").val();
+        var sesion = $("#filtro_sesion").val();
         var visibles = 0, total = 0;
         $("#tbl_claves tbody tr[data-estatus]").each(function () {
           total++;
           var fila = $(this);
           //attr y no data: data() convierte textos que parecen números o JSON
           var ok = (estatus === "" || fila.attr("data-estatus") === estatus)
+            && (sesion === "" || (fila.attr("data-sesion") || "0") === sesion)
             && (texto === "" || (fila.attr("data-buscar") || "").indexOf(texto) !== -1);
           fila.toggle(ok);
           if (ok) visibles++;
@@ -348,6 +363,73 @@ else
           });
         });
       });
+
+      //Columna "Sesión" en tiempo real: se pregunta a ajax/sesiones_estado.php cada 20 s, solo mientras la pestaña está
+      //visible (al volver a ella se actualiza enseguida). Esa petición no abre la base ni cuenta como actividad.
+      var SESIONES_CADA_MS = 20000;
+      var sesiones_pidiendo = false;
+
+      function texto_hace(seg) {
+        if (seg < 60) return "hace menos de 1 min";
+        var min = Math.floor(seg / 60);
+        if (min < 60) return "hace " + min + " min";
+        var h = Math.floor(min / 60);
+        if (h < 24) return "hace " + h + " h";
+        var d = Math.floor(h / 24);
+        return "hace " + d + (d == 1 ? " día" : " días");
+      }
+
+      function pintar_sesiones(r) {
+        var activas = 0;
+        $("#tbl_claves tbody tr[data-id]").each(function () {
+          var fila = $(this);
+          var p = r.usuarios[fila.attr("data-id")];
+          var celda = fila.find(".col_sesion").empty();
+          var activa = !!(p && p.activa);
+          fila.attr("data-sesion", activa ? "1" : "0");
+          if (activa) {
+            activas++;
+            //Azul con punto: distinto del verde "Activo" de la columna Estatus
+            celda.append($("<span class='badge' style='background-color: #0277BD; color: #fff;'>").text("● Activa"));
+          } else {
+            celda.append($("<span class='badge' style='background-color: #BDBDBD; color: #fff;'>").text("Sin sesión"));
+          }
+          if (p && p.ultima) {
+            celda.append($("<small style='color: #999; margin-left: 6px;'>").text((activa ? "" : "última: ") + texto_hace(Math.max(0, r.ahora - p.ultima)))
+              .attr("title", "Última actividad: " + new Date(p.ultima * 1000).toLocaleString()));
+          }
+        });
+        $("#resumen_sesiones").text("· " + activas + (activas == 1 ? " usuario" : " usuarios") + " con sesión activa. Se actualiza cada "
+          + (SESIONES_CADA_MS / 1000) + " s; una sesión sin actividad por " + r.ventana_min + " min deja de estar activa.");
+        filtrar_claves();
+      }
+
+      function consultar_sesiones() {
+        if (sesiones_pidiendo || document.hidden) return;
+        sesiones_pidiendo = true;
+        $.ajax({ url: "ajax/sesiones_estado.php", type: "GET", dataType: "json", cache: false }).always(function (r, estado) {
+          sesiones_pidiendo = false;
+          if (estado === "success" && r && r.ok) {
+            pintar_sesiones(r);
+            return;
+          }
+          var xhr = r, datos = (xhr && xhr.responseJSON) ? xhr.responseJSON : null;
+          //La sesión de quien consulta caducó: al inicio de sesión, como cualquier otra pantalla
+          if (xhr && xhr.status === 401) {
+            location.href = "login.php" + (datos && datos.motivo === "inactividad" ? "?motivo=inactividad" : "");
+            return;
+          }
+          $("#resumen_sesiones").text("· " + (datos && datos.message ? datos.message : "No se pudo consultar las sesiones; se reintentará."));
+        });
+      }
+
+      if ($("#tbl_claves").length) {
+        consultar_sesiones();
+        setInterval(consultar_sesiones, SESIONES_CADA_MS);
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) consultar_sesiones();
+        });
+      }
 
       function ocultar_clave(boton) {
         boton.closest("td").find(".clave_texto").text("••••••••");

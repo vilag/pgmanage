@@ -306,9 +306,26 @@ if (!isset($_SESSION["nombre"])) {
     </style>
 
     <script type="text/javascript">
-      var intevalo4 = setInterval('contar_prod_sinrev()', 50000);
+      //Revisión automática de notificaciones cada 50 s. Sus peticiones llevan el encabezado X-Sondeo para que NO cuenten
+      //como actividad (config/politicas.php): si contaran, quien deja esta pantalla abierta nunca se desconectaría por
+      //inactividad y aparecería siempre con sesión activa. notif_observ hace una segunda petición al responder la
+      //primera: por eso la marca dura unos segundos y no solo la llamada.
+      var sondeo_hasta = 0, sondeo_listo = false;
+      function sondeo(revisar) {
+        if (!sondeo_listo && window.jQuery) {
+          sondeo_listo = true;
+          $.ajaxPrefilter(function (opciones, originales, xhr) {
+            if (Date.now() < sondeo_hasta && /^ajax\/diseno\.php\?op=(contar_prod_sinrev|consul_notif|num_observ_notif)$/.test(String(opciones.url))) {
+              xhr.setRequestHeader("X-Sondeo", "1");
+            }
+          });
+        }
+        sondeo_hasta = Date.now() + 15000;
+        revisar();
+      }
+      var intevalo4 = setInterval(function () { sondeo(contar_prod_sinrev); }, 50000);
       //var intevalo = setInterval('cargar_notif()',50000);
-      var intevalo3 = setInterval('notif_observ()', 50000);
+      var intevalo3 = setInterval(function () { sondeo(notif_observ); }, 50000);
     </script>
 
     <!-- page content -->

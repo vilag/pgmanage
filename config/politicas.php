@@ -10,6 +10,8 @@
 //Muchas peticiones de ajax/ no inician sesión. Para revisarlas igual, si el navegador mandó la cookie de sesión, la
 //sesión se abre un momento aquí y se cierra enseguida (el script puede volver a abrirla después sin problema).
 require_once __DIR__.'/ajustes_sistema.php';
+//Sesiones activas (columna "Sesión" de usuarios_claves.php): un archivo por sesión, sin base
+require_once __DIR__.'/sesiones_presencia.php';
 
 if (!function_exists('politicas_aplicar'))
 {
@@ -29,10 +31,19 @@ if (!function_exists('politicas_aplicar'))
 	}
 
 	//Inicio y cierre de sesión: nunca se bloquean (el developer debe poder entrar durante el mantenimiento;
-	//ajax/usuario.php revisa el mantenimiento al iniciar sesión). soporte_estado.php hace su propia revisión sin base.
+	//ajax/usuario.php revisa el mantenimiento al iniciar sesión). soporte_estado.php y sesiones_estado.php hacen su
+	//propia revisión: se repiten cada pocos segundos y no deben contar como actividad.
 	function politicas_exentos()
 	{
-		return array('ajax/usuario.php', 'login.php', 'index.php', 'ajax/soporte_estado.php');
+		return array('ajax/usuario.php', 'login.php', 'index.php', 'ajax/soporte_estado.php', 'ajax/sesiones_estado.php');
+	}
+
+	//Petición automática de una pantalla (p. ej. las notificaciones de list_pedidos.php cada 50 s): se revisa la
+	//inactividad, pero no cuenta como actividad. Si contara, quien deja esa pantalla abierta nunca se desconectaría.
+	//El encabezado solo puede hacer que una petición propia NO cuente: no da ningún permiso.
+	function politicas_es_sondeo()
+	{
+		return !empty($_SERVER['HTTP_X_SONDEO']);
 	}
 
 	//Solo para developers (lo revisan con la base): deben seguir abiertos para poder quitar el mantenimiento
@@ -168,12 +179,15 @@ if (!function_exists('politicas_aplicar'))
 				$limite=(int)$ajustes['sesion_inactividad_minutos']*60;
 				$ultima=isset($_SESSION['ultima_actividad']) ? (int)$_SESSION['ultima_actividad'] : 0;
 				if ($limite>0 && $ultima>0 && time()-$ultima>$limite) {
+					presencia_cerrar();
 					politicas_cerrar_sesion();
 					politicas_salir($es_ajax, 'inactividad', 'Su sesión se cerró por inactividad. Vuelva a iniciar sesión.');
 				}
-				//Se actualiza como máximo una vez por minuto, para no reescribir la sesión en cada petición
-				if (time()-$ultima>=60) {
+				//Se actualiza como máximo una vez por minuto, para no reescribir la sesión en cada petición. Las peticiones
+				//automáticas (politicas_es_sondeo) no cuentan.
+				if (time()-$ultima>=60 && !politicas_es_sondeo()) {
 					$_SESSION['ultima_actividad']=time();
+					presencia_marcar();
 				}
 			}
 

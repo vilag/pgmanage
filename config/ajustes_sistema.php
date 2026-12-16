@@ -36,7 +36,7 @@ if (!function_exists('ajustes_definiciones'))
 				'etiqueta'=>'Minutos de bloqueo', 'ayuda'=>'Ventana en la que se cuentan los fallos y duración del bloqueo.'),
 			'sesion_inactividad_minutos'=>array('tipo'=>'entero', 'defecto'=>0, 'min'=>0, 'max'=>1440, 'min_activo'=>5, 'seccion'=>'login',
 				'etiqueta'=>'Cerrar la sesión tras minutos sin actividad',
-				'ayuda'=>'0 = desactivado. Recomendado: 60 a 120. Revisar si hay mensajes nuevos en el chat no cuenta como actividad.'),
+				'ayuda'=>'0 = desactivado. Recomendado: 30. Las revisiones automáticas (mensajes del chat, notificaciones de pedidos, columna Sesión de Usuarios) no cuentan como actividad. También es el tiempo tras el que un usuario deja de aparecer con sesión activa en Usuarios.'),
 			'pedido_nuevo_activo'=>array('tipo'=>'bool', 'defecto'=>0, 'seccion'=>'pedidos', 'critico'=>true,
 				'etiqueta'=>'Usar la captura nueva de pedidos para todos',
 				'ayuda'=>'Al dar clic en Pedidos > Nuevo, cada usuario ve un aviso de la nueva versión y elige entre la captura nueva (pedido_captura.php) y la anterior (sale_product.php). Inactivo: el enlace abre la anterior y solo los developers ven la nueva.'),

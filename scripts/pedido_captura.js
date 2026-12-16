@@ -18,6 +18,7 @@
   var csrf = raiz.getAttribute("data-csrf");
   var opciones = null;
   var usuario = null;
+  var sugerencias = {};   //por campo del paso Detalle: { valores: [...], defecto: "" } (ajax op=iniciar)
   var catalogo = null;          //{ lista: [...], porId: {} }
   var catalogoPromesa = null;
   var estado = null;
@@ -187,7 +188,7 @@
   // ===================================================================== estado y borrador
 
   function estadoNuevo() {
-    return {
+    var e = {
       version: VERSION_BORRADOR, clave: clave32(), creado: Date.now(), inicio: null, guardado: null,
       paso: "tipo", visitados: { tipo: true }, tipo: 0,
       cliente: { modo: "", id: 0, numero: "", nombre: "", rfc: "", ciudad: "", lugar: "",
@@ -196,11 +197,53 @@
       facturacion: { modo: "", id: 0, original: null, razon: "", rfc: "", calle: "", numero: "", interior: "", colonia: "", ciudad: "", estado: "", cp: "", telefono: "", email: "" },
       entrega: { modo: "", id: 0, original: null, contacto: "", telefono: "", email: "", calle: "", numero: "", interior: "", colonia: "", ciudad: "", estado: "", cp: "",
         referencia: "", hora1: "", hora2: "", forma: "", detalle: "", empaque: "", adjunta_factura: "" },
-      detalle: { condiciones: "", asesor: usuario.nombre, levanto: usuario.nombre, medio: "", lab: "", autorizacion: "", reglamentos: "No aplicables",
+      detalle: { condiciones: "", asesor: "", levanto: "", medio: "", lab: "", autorizacion: "", reglamentos: "No aplicables",
         metodo_pago: "", forma_pago: "", uso_cfdi: "", fecha_envio_enlace: "", factura: "", otros: "" },
-      observaciones: ""
+      observaciones: "",
+      //Campos llenados solos (de lo que el usuario pone casi siempre o del último pedido del cliente): "usuario" o
+      //"cliente". Al editarlos dejan de ser automáticos y ya no se reemplazan.
+      auto: {}, autoPedido: null
     };
+    CAMPOS_ULTIMO.concat(["empaque"]).forEach(function (k) { e.auto[k] = "usuario"; });
+    CAMPOS_SUGERIDOS.forEach(function (k) { e.detalle[k] = defectoUsuario(k); });
+    return e;
   }
+
+  //Detalle y pago: en 12 meses, cuando el pedido anterior del cliente con el mismo usuario traía el dato, el siguiente
+  //lo repite: LAB 99%, asesor 98%, método de pago 97%, autorización 94%, medio 93%, uso de CFDI 92%, forma de pago
+  //90%, empaque 85% y condiciones 83%. Por eso se precargan y se avisa de dónde salieron, para revisarlos.
+  var CAMPOS_SUGERIDOS = ["condiciones", "asesor", "levanto", "medio", "lab", "autorizacion"];
+  var CAMPOS_ULTIMO = CAMPOS_SUGERIDOS.concat(["metodo_pago", "forma_pago", "uso_cfdi"]);
+  var NOMBRES_DETALLE = { condiciones: "condiciones", asesor: "asesor", levanto: "levantó", medio: "medio", lab: "LAB",
+    autorizacion: "autorización", metodo_pago: "método de pago", forma_pago: "forma de pago", uso_cfdi: "uso de CFDI", empaque: "empaque" };
+
+  //Lo que el usuario pone casi siempre; si no hay, su nombre en asesor y levantó (como la captura anterior)
+  function defectoUsuario(campo) {
+    var s = sugerencias[campo];
+    if (s && s.defecto) return s.defecto;
+    return campo === "asesor" || campo === "levanto" ? usuario.nombre : "";
+  }
+
+  //Con un cliente existente, lo que sigue automático toma lo de su último pedido con este usuario; sin cliente (o uno
+  //sin pedidos) regresa a lo del usuario. Lo que el usuario ya cambió no se toca.
+  function aplicarUltimoPedido() {
+    var cl = estado.cliente;
+    var u = cl.modo === "existente" && clienteDatos && clienteDatos.id === cl.id ? clienteDatos.ultimo : null;
+    var auto = estado.auto || (estado.auto = {});
+    CAMPOS_ULTIMO.forEach(function (k) {
+      if (!auto[k]) return;
+      var delCliente = !!(u && u.detalle[k]);
+      estado.detalle[k] = delCliente ? u.detalle[k] : CAMPOS_SUGERIDOS.indexOf(k) >= 0 ? defectoUsuario(k) : "";
+      auto[k] = delCliente ? "cliente" : "usuario";
+    });
+    if (auto.empaque) {
+      estado.entrega.empaque = u && u.empaque ? u.empaque : "";
+      auto.empaque = u && u.empaque ? "cliente" : "usuario";
+    }
+    estado.autoPedido = u ? { no_pedido: u.no_pedido, fecha: u.fecha } : null;
+  }
+
+  function manual(campo) { if (estado.auto) delete estado.auto[campo]; }
 
   function hayAlgo() { return estado && estado.tipo > 0; }
 
@@ -601,6 +644,7 @@
         //Las direcciones elegidas eran de otro cliente: el servidor las rechazaría
         if (estado.facturacion.modo === "existente") limpiarDireccion(estado.facturacion);
         if (estado.entrega.modo === "existente") limpiarDireccion(estado.entrega);
+        aplicarUltimoPedido();
         cambio();
         pintarContenido();
       } }, [ico("fa-user-plus"), " Registrar cliente nuevo"])));
@@ -680,6 +724,8 @@
       //Las direcciones elegidas eran del cliente anterior
       limpiarDireccion(estado.facturacion);
       limpiarDireccion(estado.entrega);
+      //Lo que venía del pedido anterior del otro cliente regresa a lo del usuario hasta que carguen los de este
+      aplicarUltimoPedido();
     }
     cambio();
     cargarCliente(true).then(function (ok) { if (ok) siguiente(); else pintarContenido(); });
@@ -699,6 +745,7 @@
     if (cl.modo !== "existente" || !cl.id) { clienteDatos = null; return Promise.resolve(true); }
     function defectos() {
       if (!elegirPorDefecto) return;
+      aplicarUltimoPedido();
       if (!estado.facturacion.modo && clienteDatos.facturacion.length === 1) usarFacturacion(clienteDatos.facturacion[0]);
       if (!estado.entrega.modo) {
         var activa = clienteDatos.entregas.filter(function (e) { return e.activa; })[0];
@@ -731,20 +778,26 @@
         //Familia = el tipo del producto (el mismo dato que usaba el filtro «Tipo»); sin tipo, su propio grupo
         o.familia = o.tipo || SIN_FAMILIA;
         o.busca = normalizar([o.codigo, o.descripcion, o.tipo, o.subtipo, o.modelo, o.submodelo, o.tamano, o.color].join(" "));
+        //El color va en las dos últimas letras del código (SBCOSOL13AZ, MRFOR61275NA); el resto es el producto
+        var m = /^(.{3,}?)([A-Z]{2})$/.exec(String(o.codigo || "").trim().toUpperCase());
+        o.raiz = m ? o.familia + "|" + m[1] : "";
+        o.sufijo = m ? m[2] : "";
         return o;
       });
       var porId = {};
       var cuenta = {};
+      var porRaiz = {};
       lista.forEach(function (p) {
         porId[p.id] = p;
         cuenta[p.familia] = (cuenta[p.familia] || 0) + 1;
+        if (p.raiz) (porRaiz[p.raiz] = porRaiz[p.raiz] || []).push(p);
       });
       //Familias de la más numerosa a la menor; «Sin tipo» al final
       var familias = Object.keys(cuenta).sort(function (a, b) {
         if (a === SIN_FAMILIA || b === SIN_FAMILIA) return a === SIN_FAMILIA ? 1 : -1;
         return cuenta[b] - cuenta[a] || a.localeCompare(b, "es");
       });
-      catalogo = { lista: lista, porId: porId, familias: familias };
+      catalogo = { lista: lista, porId: porId, familias: familias, porRaiz: porRaiz };
       if (sincronizarLineas()) cambio();
       return catalogo;
     });
@@ -768,12 +821,19 @@
     return cambiado;
   }
 
-  //La familia se elige en su propia lista; modelo, tamaño y color en listas desplegables. Cada filtro compara el
-  //mismo campo del catálogo de siempre: ningún producto queda fuera de todas las familias.
+  //La familia se elige en su propia lista; subtipo, modelo, submodelo, tamaño y color en listas desplegables (los
+  //mismos niveles que la búsqueda por niveles de sale_product.php: tipo → subtipo → modelo → submodelo → tamaño).
+  //Cada filtro compara el mismo campo del catálogo de siempre: ningún producto queda fuera de todas las familias.
+  //Subtipo y submodelo solo aparecen si los productos que se ven los tienen (sillas con o sin paleta, pizarrones…).
   var SIN_FAMILIA = "\u0000sin";
-  var filtros = { texto: "", familia: "", modelo: "", tamano: "", color: "" };
-  var FILTROS = [["familia", "Familia"], ["modelo", "Modelo"], ["tamano", "Tamaño"], ["color", "Color"]];
+  //«raiz»: los colores o versiones de un producto (mismo código sin las dos letras finales), desde «Otros colores»
+  function filtrosNuevos() { return { texto: "", familia: "", subtipo: "", modelo: "", submodelo: "", tamano: "", color: "", raiz: "" }; }
+  var filtros = filtrosNuevos();
+  var FILTROS = [["familia", "Familia"], ["subtipo", "Subtipo"], ["modelo", "Modelo"], ["submodelo", "Submodelo"], ["tamano", "Tamaño"], ["color", "Color"]];
   var FILTROS_LISTA = FILTROS.filter(function (f) { return f[0] !== "familia"; });
+  var FILTROS_OPCIONALES = { subtipo: 1, submodelo: 1 };
+  function hayFiltroLista() { return !!filtros.raiz || FILTROS_LISTA.some(function (f) { return !!filtros[f[0]]; }); }
+  function quitarFiltrosLista() { filtros.raiz = ""; FILTROS_LISTA.forEach(function (f) { filtros[f[0]] = ""; }); }
 
   function nombreFamilia(v) {
     if (!v || v === SIN_FAMILIA) return "Sin tipo";
@@ -826,7 +886,7 @@
         var k = FILTROS[i][0];
         if (k !== excepto && filtros[k] && p[k] !== filtros[k]) return false;
       }
-      return true;
+      return !filtros.raiz || p.raiz === filtros.raiz;
     }
     function coincideTexto(p, palabras) {
       for (var i = 0; i < palabras.length; i++) if (p.busca.indexOf(palabras[i]) < 0) return false;
@@ -863,6 +923,7 @@
         var k = f[0];
         var valores = {};
         catalogo.lista.forEach(function (p) { if (p[k] && coincide(p, k)) valores[p[k]] = (valores[p[k]] || 0) + 1; });
+        if (FILTROS_OPCIONALES[k] && !filtros[k] && !Object.keys(valores).length) return;
         var sel = h("select", { class: filtros[k] ? "activo" : "", "aria-label": f[1],
           onchange: function () { filtros[k] = this.value; filtrar(); } },
           [h("option", { value: "", text: f[1] + ": todos" })].concat(Object.keys(valores).sort(function (a, b) { return a.localeCompare(b, "es"); }).map(function (v) {
@@ -871,16 +932,22 @@
         sel.value = filtros[k];
         cajaFiltros.appendChild(sel);
       });
-      if (filtros.modelo || filtros.tamano || filtros.color) {
+      if (filtros.raiz) {
+        var base = (catalogo.porRaiz[filtros.raiz] || [])[0];
+        cajaFiltros.appendChild(h("button", { type: "button", class: "pc-chip-filtro", title: "Quitar este filtro",
+          onclick: function () { filtros.raiz = ""; filtrar(); } },
+          [rotuloVariantes(filtros.raiz) + " de " + (base ? base.codigo.trim().slice(0, -2) : ""), " ", ico("fa-times")]));
+      }
+      if (hayFiltroLista()) {
         cajaFiltros.appendChild(h("button", { type: "button", class: "pc-btn pc-btn-txt",
-          onclick: function () { filtros.modelo = filtros.tamano = filtros.color = ""; filtrar(); } }, [ico("fa-times"), " Quitar filtros"]));
+          onclick: function () { quitarFiltrosLista(); filtrar(); } }, [ico("fa-times"), " Quitar filtros"]));
       }
     }
     function buscar() {
       filtros.texto = entrada.value;
       var palabras = normalizar(entrada.value).split(/\s+/).filter(Boolean);
       pintarFamilias(palabras);
-      var hayFiltro = palabras.length || filtros.familia || filtros.modelo || filtros.tamano || filtros.color;
+      var hayFiltro = palabras.length || filtros.familia || hayFiltroLista();
       vaciar(res);
       encontrados = [];
       if (!hayFiltro) {
@@ -904,7 +971,7 @@
           onclick: function () { agregarProducto(p); } }, [
           h("span", { class: "principal" }, [
             h("span", { class: "nombre", text: p.descripcion || "(sin descripción)" }),
-            h("span", { class: "meta" }, [h("span", { class: "pc-codigo", text: p.codigo }), [p.modelo, p.tamano, p.color].filter(Boolean).length ? " · " + [p.modelo, p.tamano, p.color].filter(Boolean).join(" · ") : ""])
+            h("span", { class: "meta" }, [h("span", { class: "pc-codigo", text: p.codigo }), metaProducto(p) ? " · " + metaProducto(p) : ""])
           ]),
           linea ? h("span", { class: "pc-chip verde" }, [ico("fa-check"), " En el pedido (" + linea.cantidad + ")"]) : null,
           precioChip(p.precio),
@@ -944,14 +1011,34 @@
       }
       var ctl = controlCantidad(l, "ultimo");
       ultimoCtl = { id: l.id, input: ctl.input, caja: ctl.caja };
+      var prod = catalogo.porId[l.id];
+      var otros = variantesDe(prod).length;
+      var rotulo = [yaEstaba ? "Ya estaba en el pedido: ajuste la cantidad" : "Agregado al pedido"];
+      if (otros) {
+        rotulo.push(" · ", h("button", { type: "button", class: "pc-ultimo-var", title: "Ver este producto en sus otros colores o versiones, para agregarlos con +",
+          onclick: function () { verVariantes(prod); } }, (rotuloVariantes(prod.raiz) === "Colores" ? "Otros colores" : "Otras versiones") + " (" + otros + ")"));
+      }
       agregar(ultimo, [
         h("span", { class: "pc-ultimo-ico" + (yaEstaba ? " ya" : "") }, ico(yaEstaba ? "fa-info" : "fa-check")),
-        h("span", { class: "pc-ultimo-txt" }, [h("small", { text: yaEstaba ? "Ya estaba en el pedido: ajuste la cantidad" : "Agregado al pedido" }),
+        h("span", { class: "pc-ultimo-txt" }, [h("small", null, rotulo),
           h("b", { title: nombreLinea(l), text: nombreLinea(l) })]),
         h("span", { class: "pc-ultimo-cant" }, ctl.caja),
         h("button", { type: "button", class: "pc-btn pc-btn-txt pc-ultimo-ver", onclick: function () { abrirProductos(l.id); } },
           ["Descripción y nota ", ico("fa-external-link")])
       ]);
+    }
+
+    //Deja en los resultados solo los colores o versiones del producto, para agregar cada uno con +
+    function verVariantes(p) {
+      if (!p || !p.raiz) return;
+      quitarFiltrosLista();
+      filtros.familia = p.familia;
+      filtros.raiz = p.raiz;
+      entrada.value = "";
+      limite = MAX_RESULTADOS;
+      pintarFiltros();
+      buscar();
+      res.scrollTop = 0;
     }
 
     vistaProd = {
@@ -972,6 +1059,28 @@
     pintarUltimo(null);
     pintarFiltros();
     buscar();
+  }
+
+  //Subtipo, modelo, submodelo, tamaño y color de un producto, sin repetir
+  function metaProducto(p) {
+    var r = [];
+    [p.subtipo, p.modelo, p.submodelo, p.tamano, p.color].forEach(function (v) { if (v && r.indexOf(v) < 0) r.push(v); });
+    return r.join(" · ");
+  }
+
+  //El mismo producto en otros colores o versiones: el 12% de los pedidos lleva un modelo en varios colores (3.5 en
+  //promedio). Modelo y tamaño del catálogo no sirven para esto: la silla con solera y la de parrilla comparten modelo y
+  //tamaño, y los colores de una misma mesa traen tamaños distintos (y casi ninguna tiene color). El código sí: mismo
+  //código salvo las dos letras del color (en el catálogo, 317 grupos con 2,041 productos).
+  function variantesDe(p) {
+    if (!p || !p.raiz || !catalogo) return [];
+    return (catalogo.porRaiz[p.raiz] || []).filter(function (x) { return x.id !== p.id; });
+  }
+  //«Colores» si todas las terminaciones son de color; si no (letras sueltas, estructuras…), «Versiones»
+  var SUFIJOS_COLOR = { AZ: 1, VE: 1, RO: 1, NA: 1, AM: 1, NE: 1, GR: 1, TI: 1, BL: 1, BE: 1, CA: 1, EN: 1, TE: 1, TK: 1, CO: 1, LI: 1, MO: 1 };
+  function rotuloVariantes(raiz) {
+    var g = catalogo && catalogo.porRaiz[raiz] || [];
+    return g.every(function (x) { return SUFIJOS_COLOR[x.sufijo]; }) ? "Colores" : "Versiones";
   }
 
   function precioChip(precio) {
@@ -1677,8 +1786,13 @@
       return h("div", { class: "pc-campo s12 pc-req-grande" + (invalido ? " falta" : "") }, [
         h("div", { class: "pc-req-tit", id: id }, [texto, h("span", { class: "req", text: " *" })]), control]);
     }
-    c.appendChild(obligatorio("pc_et_empaque", "Empaque", segmentos(opciones.empaques.map(function (x) { return [x, x === "Paqueteria" ? "Paquetería" : x]; }), d.empaque,
-      function (v) { d.empaque = v; cambio(); pintarContenido(); }, marcar && !d.empaque), marcar && !d.empaque));
+    var empaque = obligatorio("pc_et_empaque", "Empaque", segmentos(opciones.empaques.map(function (x) { return [x, x === "Paqueteria" ? "Paquetería" : x]; }), d.empaque,
+      function (v) { d.empaque = v; manual("empaque"); cambio(); pintarContenido(); }, marcar && !d.empaque), marcar && !d.empaque);
+    if (d.empaque && estado.auto && estado.auto.empaque === "cliente" && estado.autoPedido) {
+      empaque.appendChild(h("div", { class: "pc-auto-nota" }, [ico("fa-magic"), " Como en el último pedido de este cliente (No. " +
+        estado.autoPedido.no_pedido + "). Cámbielo si este va distinto."]));
+    }
+    c.appendChild(empaque);
     var f = h("div", { class: "pc-form" });
     var formas = [h("option", { value: "", text: "Sin especificar" })];
     Object.keys(opciones.formas_entrega).forEach(function (k) { formas.push(h("option", { value: k, text: opciones.formas_entrega[k] })); });
@@ -1708,23 +1822,43 @@
   function pasoDetalle(c) {
     var d = estado.detalle;
     titulo(c, "Detalle y pago", "Ningún dato de este paso es obligatorio; complete los que conozca.");
+    //De dónde salieron los datos que se llenaron solos
+    var auto = estado.auto || {};
+    var delCliente = CAMPOS_ULTIMO.filter(function (k) { return auto[k] === "cliente" && d[k]; });
+    var delUsuario = CAMPOS_SUGERIDOS.filter(function (k) { return auto[k] === "usuario" && d[k] && sugerencias[k] && sugerencias[k].defecto === d[k]; });
+    if ((delCliente.length && estado.autoPedido) || delUsuario.length) {
+      var avisoAuto = h("div", { class: "pc-info pc-info-auto" }, [ico("fa-magic"), " "]);
+      if (delCliente.length && estado.autoPedido) {
+        agregar(avisoAuto, ["Tomado del último pedido de este cliente (No. " + estado.autoPedido.no_pedido + ", " + fechaCorta(estado.autoPedido.fecha) + "): ",
+          h("b", { text: delCliente.map(function (k) { return NOMBRES_DETALLE[k]; }).join(", ") }), ". "]);
+      }
+      if (delUsuario.length) {
+        agregar(avisoAuto, ["Lo que usted pone casi siempre: ", h("b", { text: delUsuario.map(function (k) { return NOMBRES_DETALLE[k]; }).join(", ") }), ". "]);
+      }
+      agregar(avisoAuto, ["Revíselos y cambie lo que este pedido lleve distinto."]);
+      c.appendChild(avisoAuto);
+    }
     function texto(clave, et, ancho, max, extra) {
       extra = extra || {};
+      //Los valores que más se usan, para escribirlos igual siempre ("Gdl", no "gdl")
+      var sug = sugerencias[clave] && sugerencias[clave].valores && sugerencias[clave].valores.length ? sugerencias[clave].valores : null;
       return h("div", { class: "pc-campo " + ancho }, [h("label", { for: "pc_f_d_" + clave, text: et }),
         h("input", { type: extra.tipo || "text", id: "pc_f_d_" + clave, maxlength: max, value: d[clave], placeholder: extra.ph || null, "data-foco": extra.foco || null,
-          oninput: function () { d[clave] = this.value; cambio(); } })]);
+          list: sug ? "pc_dl_" + clave : null, autocomplete: sug ? "off" : null,
+          oninput: function () { d[clave] = this.value; manual(clave); cambio(); } }),
+        sug ? h("datalist", { id: "pc_dl_" + clave }, sug.map(function (v) { return h("option", { value: v }); })) : null]);
     }
     function lista(clave, et, ancho, valores) {
-      var sel = h("select", { id: "pc_f_d_" + clave, onchange: function () { d[clave] = this.value; cambio(); } },
+      var sel = h("select", { id: "pc_f_d_" + clave, onchange: function () { d[clave] = this.value; manual(clave); cambio(); } },
         [h("option", { value: "", text: "Sin especificar" })].concat(valores.map(function (v) { return h("option", { value: v[0], text: v[1] }); })));
       sel.value = d[clave];
       return h("div", { class: "pc-campo " + ancho }, [h("label", { for: "pc_f_d_" + clave, text: et }), sel]);
     }
     c.appendChild(h("div", { class: "pc-subtitulo", text: "Detalle del pedido" }));
     c.appendChild(h("div", { class: "pc-form" }, [
-      texto("condiciones", "Condiciones", "s4", 50, { ph: "Contado, crédito 30 días…", foco: true }),
+      texto("condiciones", "Condiciones", "s4", 50, { ph: "Contado, con anticipo, crédito…", foco: true }),
       texto("asesor", "Asesor", "s4", 100), texto("levanto", "Levantó el pedido", "s4", 100),
-      texto("medio", "Medio", "s4", 50, { ph: "Teléfono, correo, visita…" }), texto("lab", "LAB", "s4", 50),
+      texto("medio", "Medio", "s4", 50, { ph: "Recomendación, internet, visita…" }), texto("lab", "LAB", "s4", 50),
       texto("autorizacion", "Autorización del ejecutivo de ventas", "s4", 100),
       texto("reglamentos", "Reglamentos legales y reglamentos aplicables", "s12", 256)
     ]));
@@ -1733,7 +1867,7 @@
     c.appendChild(h("div", { class: "pc-form" }, [
       lista("metodo_pago", "Método de pago", "s4", metodos),
       lista("forma_pago", "Forma de pago", "s3", opciones.formas_pago.map(function (v) { return [v, v]; })),
-      lista("uso_cfdi", "Uso de CFDI", "s5", opciones.usos_cfdi.map(function (v) { return [v, v.replace(/\s+/g, " ")]; }))
+      lista("uso_cfdi", "Uso de CFDI", "s5", opciones.usos_cfdi.map(function (v) { return [v, v]; }))
     ]));
     c.appendChild(h("div", { class: "pc-subtitulo", text: "Envío a enlace" }));
     c.appendChild(h("div", { class: "pc-form" }, [
@@ -2116,7 +2250,7 @@
     errores = {};
     clienteDatos = null;
     recientes = null; //tras guardar, el último cliente usado debe aparecer
-    filtros = { texto: "", familia: "", modelo: "", tamano: "", color: "" };
+    filtros = filtrosNuevos();
     historial = { clave: "", pedidos: null, cargando: false, error: "", abierto: false, ver: {} };
     cerrarProductos();
     pintarTodo();
@@ -2124,6 +2258,9 @@
 
   function restaurar(b) {
     estado = b;
+    //Borradores de antes: sin campos automáticos, y el uso de CFDI pudo quedar con doble espacio
+    if (!estado.auto) estado.auto = {};
+    if (estado.detalle) estado.detalle.uso_cfdi = String(estado.detalle.uso_cfdi || "").replace(/\s+/g, " ").trim();
     //Las vistas ya no apuntan a pasos que no existan
     if (indicePaso(estado.paso) < 0) estado.paso = "tipo";
     archivos = {};
@@ -2164,7 +2301,7 @@
     archivos = {};
     errores = {};
     clienteDatos = null;
-    filtros = { texto: "", familia: "", modelo: "", tamano: "", color: "" };
+    filtros = filtrosNuevos();
     historial = { clave: "", pedidos: null, cargando: false, error: "", abierto: false, ver: {} };
     api("practica", { clave: estado.clave });
     pintarTodo();
@@ -2268,6 +2405,7 @@
     }
     opciones = r.opciones;
     usuario = r.usuario;
+    sugerencias = r.sugerencias || {};
     claveBorrador = "pgmanage_pedido_captura_" + usuario.id;
     var b = leerBorrador();
     empezar();

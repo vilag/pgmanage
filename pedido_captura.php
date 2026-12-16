@@ -179,6 +179,8 @@ if ($pc_permitido)
           #pc .pc-filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
           #pc .pc-filtros select { height: 34px; border: 1px solid #CBD3DB; border-radius: 7px; padding: 0 8px; font-size: 12px; background: #fff; color: var(--pc-texto); width: 100%; }
           #pc .pc-filtros select.activo { border-color: var(--pc-verde); background: #F2FBF9; }
+          #pc .pc-chip-filtro { height: 34px; border: 1px solid var(--pc-verde); border-radius: 7px; padding: 0 10px; font-size: 12px; font-weight: 600; background: #F2FBF9; color: var(--pc-texto); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+          #pc .pc-chip-filtro:hover { background: #E3F6F1; }
           #pc .pc-resultados { max-height: 320px; overflow-y: auto; }
 
           /* Familias y buscador: las familias en una fila que se desplaza; a la izquierda en lista cuando hay espacio */
@@ -237,6 +239,12 @@ if ($pc_permitido)
           #pc .pc-ultimo-ico.ya + .pc-ultimo-txt small { color: #47617A; }
           #pc .pc-ultimo-txt b { display: block; color: var(--pc-azul); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
           #pc .pc-ultimo-ver { white-space: nowrap; }
+          #pc .pc-ultimo-var { background: none; border: 0; padding: 0; font: inherit; color: #2A6FB0; text-decoration: underline; cursor: pointer; }
+          #pc .pc-ultimo-var:hover { color: var(--pc-azul); }
+          /* Datos que se llenaron solos (último pedido del cliente o lo que el usuario pone casi siempre) */
+          #pc .pc-info-auto { margin: 0 0 14px; border-left-color: #B98BD6; background: #F8F3FC; color: #5B4470; }
+          #pc .pc-info-auto b { color: #4A3360; }
+          #pc .pc-auto-nota { margin-top: 6px; font-size: 12px; color: #6E5A80; }
           #pc .pc-carrito { border: 1px solid #A9DCCF; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 4px 14px rgba(42,63,84,.08); }
           #pc .pc-carrito-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding: 11px 14px; background: var(--pc-azul); color: #fff; }
           #pc .pc-carrito-tit { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
@@ -333,6 +341,7 @@ if ($pc_permitido)
             #pc .pc-banda .pc-btn { flex: 1 1 auto; }
             #pc .pc-filtros { grid-template-columns: 1fr 1fr; gap: 6px; }
             #pc .pc-filtros select { padding: 0 4px; font-size: 11px; }
+            #pc .pc-chip-filtro { grid-column: 1 / -1; }
             #pc .pc-ultimo { height: 60px; padding: 0 8px; gap: 8px; }
             #pc .pc-ultimo-ico { display: none; }
             #pc .pc-ultimo-txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -577,7 +586,7 @@ if ($pc_permitido)
                 <span class="pc-borrador" id="pc_borrador" aria-live="polite"></span>
                 <button type="button" class="pc-btn pc-btn-sec" id="pc_guia" disabled><i class="fa fa-graduation-cap"></i> Guía paso a paso</button>
                 <button type="button" class="pc-btn pc-btn-txt peligro" id="pc_descartar" hidden><i class="fa fa-trash-o"></i> Descartar</button>
-                <a class="pc-link" href="sale_product.php">Usar la captura anterior</a>
+                <a class="pc-link" href="sale_product.php" data-pedido-eleccion="anterior">Usar la captura anterior</a>
               </div>
             </div>
 

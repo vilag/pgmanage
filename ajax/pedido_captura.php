@@ -89,6 +89,7 @@ try {
 			$accesos=new Accesos();
 			captura_responder(array('ok'=>true, 'opciones'=>PedidoCaptura::opciones($usuario['lugar']),
 				'usuario'=>array('id'=>$usuario['idusuario'], 'nombre'=>$usuario['nombre'], 'lugar'=>$usuario['lugar']),
+				'sugerencias'=>$modelo->sugerencias($usuario['idusuario']),
 				'es_developer'=>$accesos->es_developer($usuario['idusuario'])));
 			break;
 
@@ -101,7 +102,7 @@ try {
 			break;
 
 		case 'cliente':
-			captura_responder(array('ok'=>true, 'cliente'=>$modelo->cliente((int)captura_post('id'))));
+			captura_responder(array('ok'=>true, 'cliente'=>$modelo->cliente((int)captura_post('id'), $usuario['idusuario'])));
 			break;
 
 		case 'historial':
@@ -158,6 +159,11 @@ try {
 			$hechos[$clave]=$r;
 			$_SESSION['pedido_captura_hechos']=array_slice($hechos, -20, 20, true);
 			session_write_close();
+			//Para el resumen del panel (pedidos guardados con cada captura). Va después de guardar y no puede fallar: si
+			//falta su tabla solo queda en el log.
+			require_once "../modelos/PedidoCapturaUso.php";
+			$uso=new PedidoCapturaUso();
+			$uso->registrar_pedido($r['idpedido'], $usuario['idusuario']);
 			captura_responder(array('ok'=>true)+$r);
 			break;
 

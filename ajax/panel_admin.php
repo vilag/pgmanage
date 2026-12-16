@@ -214,6 +214,13 @@ try {
 				panel_responder(array('ok'=>true, 'bitacora'=>$panel->listar_bitacora(200)));
 			break;
 
+			case 'uso_pedidos':
+				//Cuántos usuarios usan cada captura de pedidos (solo tiene datos con la captura nueva activa para todos)
+				require_once "../modelos/PedidoCapturaUso.php";
+				$uso=new PedidoCapturaUso();
+				panel_responder(array('ok'=>true)+$uso->resumen());
+			break;
+
 			case 'cerrar':
 				unset($_SESSION['panel_auth'], $GLOBALS['panel_minutos']);
 				$panel->bitacora($idusuario, 'cerrar');

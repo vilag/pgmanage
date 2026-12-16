@@ -42,13 +42,23 @@ Class PedidoCaptura
 	public static $empaques=array('Local', 'Paqueteria', 'Camión');
 	public static $formas_entrega=array('nosotros'=>'Nosotros entregamos', 'cliente'=>'Cliente recoge', 'transporte'=>'Transporte', 'servicio'=>'Servicio de paquetería');
 	public static $metodos_pago=array('PUE'=>'PUE - Pago en una sola exhibición', 'PPD'=>'PPD - Pago en parcialidades o diferido');
-	//Los valores se guardan con el mismo texto que la captura anterior (incluidos sus dobles espacios)
+	//Los valores se guardan con el mismo texto que la captura anterior. Sus opciones no tienen value, así que el navegador
+	//envía el texto con los espacios juntos: en la base está "G03 - Gastos en General" aunque el HTML diga "G03 -  Gastos…"
 	public static $formas_pago=array('01 - Efectivo', '02 - Cheque normativo', '03 - Transferencia electrónica', '04 - Tarjeta de credito',
 		'28 - Tarjeta de debito', '99 - Por definir');
-	public static $usos_cfdi=array('G01 - Adquisición de Mercancías', 'G02 - Devoluciones, Descuentos o Bonificaciones', 'G03 -  Gastos en General',
-		'I02 -  Mobiliario y Equipo de Oficina por Inversiones', 'I04 -  Equipo de Cómputo y Accesorios', 'I08 -  Otra Maquinaria y Equipo',
-		'D01 -  Honorarios Médicos, Dentales y Gastos Hospitalarios', 'D02 -  Gastos Médicos por Incapacidad o Discapacidad',
-		'D07 -  Primas por Seguros de Gastos Médicos', 'D08 -  Gastos de Transportación Escolar Obligatoria', 'P01 -  Por Definir');
+	public static $usos_cfdi=array('G01 - Adquisición de Mercancías', 'G02 - Devoluciones, Descuentos o Bonificaciones', 'G03 - Gastos en General',
+		'I02 - Mobiliario y Equipo de Oficina por Inversiones', 'I04 - Equipo de Cómputo y Accesorios', 'I08 - Otra Maquinaria y Equipo',
+		'D01 - Honorarios Médicos, Dentales y Gastos Hospitalarios', 'D02 - Gastos Médicos por Incapacidad o Discapacidad',
+		'D07 - Primas por Seguros de Gastos Médicos', 'D08 - Gastos de Transportación Escolar Obligatoria', 'P01 - Por Definir');
+	//Campos de texto libre del paso Detalle que se sugieren y se precargan: columna de pg_pedidos => campo de la captura.
+	//Los de la persona (asesor, levantó, autorización) solo se sugieren con lo que capturó el mismo usuario.
+	public static $campos_sugeridos=array('condiciones'=>'condiciones', 'asesor'=>'asesor', 'levanto_pedido'=>'levanto', 'medio'=>'medio',
+		'lab'=>'lab', 'autorizacion'=>'autorizacion');
+	public static $campos_personales=array('asesor', 'levanto', 'autorizacion');
+	const SUGERENCIAS_MESES=12;
+	const SUGERENCIAS_MAX=8;
+	//Un valor se pone de entrada si el usuario lo usó en al menos esta parte de sus pedidos (y tiene al menos 5)
+	const SUGERENCIA_DEFECTO=0.6;
 	//Documentos de licitación y muestras: campo del formulario => tipo en la tabla documentos, prefijo del archivo
 	public static $documentos=array(
 		'doc_oc'=>array('tipo'=>'2', 'prefijo'=>'1_', 'nombre'=>'Orden de compra'),
@@ -239,8 +249,112 @@ Class PedidoCaptura
 		return $lista;
 	}
 
-	//Un cliente con sus datos de facturación y sus direcciones de entrega
-	public function cliente($idcliente)
+	//Sugerencias para los campos de texto libre del paso Detalle, de los pedidos de los últimos 12 meses (sin existencias).
+	//Por campo: 'valores' (los más usados por el usuario; condiciones, medio y LAB se completan con los de todos) y
+	//'defecto' (el que el usuario pone casi siempre, o ''). Cada valor se escribe como más se usa: "Contado", no "contado".
+	public function sugerencias($idusuario)
+	{
+		$campos=self::$campos_sugeridos;
+		$filas=$this->filas("SELECT idusuario, ".implode(', ', array_keys($campos))." FROM pg_pedidos
+			WHERE estatus2=1 AND tipo<>4 AND fecha_pedido>=DATE_SUB(NOW(), INTERVAL ".self::SUGERENCIAS_MESES." MONTH)");
+		$propios=0;
+		$cuenta=array();
+		foreach ($campos as $campo) {
+			$cuenta[$campo]=array('usuario'=>array(), 'todos'=>array(), 'escritura'=>array());
+		}
+		foreach ($filas as $f) {
+			$mio=(string)$f['idusuario']===(string)$idusuario;
+			if ($mio) {
+				$propios++;
+			}
+			foreach ($campos as $columna => $campo) {
+				$valor=trim(preg_replace('/\s+/u', ' ', (string)$f[$columna]));
+				if ($valor==='' || !mb_check_encoding($valor, 'UTF-8')) {
+					continue;
+				}
+				//Mayúsculas y acentos no cuentan: "Recomendación" y "recomendacion" son el mismo valor
+				$llave=strtr(mb_strtolower($valor, 'UTF-8'), array('á'=>'a', 'é'=>'e', 'í'=>'i', 'ó'=>'o', 'ú'=>'u', 'ü'=>'u'));
+				$c=&$cuenta[$campo];
+				if ($mio) {
+					$c['usuario'][$llave]=(isset($c['usuario'][$llave]) ? $c['usuario'][$llave] : 0)+1;
+				}
+				$c['todos'][$llave]=(isset($c['todos'][$llave]) ? $c['todos'][$llave] : 0)+1;
+				$c['escritura'][$llave][$valor]=(isset($c['escritura'][$llave][$valor]) ? $c['escritura'][$llave][$valor] : 0)+1;
+				unset($c);
+			}
+		}
+		$r=array();
+		foreach ($campos as $campo) {
+			$c=$cuenta[$campo];
+			arsort($c['usuario']);
+			arsort($c['todos']);
+			//Lo que se escribió una sola vez (o dos, entre todos) suele ser una prueba o un error de dedo
+			$llaves=array_keys(array_filter($c['usuario'], function ($n) { return $n>=2; }));
+			if (!in_array($campo, self::$campos_personales, true)) {
+				$llaves=array_unique(array_merge($llaves, array_keys(array_filter($c['todos'], function ($n) { return $n>=3; }))));
+			}
+			$valores=array();
+			foreach (array_slice($llaves, 0, self::SUGERENCIAS_MAX) as $llave) {
+				arsort($c['escritura'][$llave]);
+				$valores[]=(string)key($c['escritura'][$llave]);
+			}
+			$defecto='';
+			$primera=key($c['usuario']);
+			if ($propios>=5 && $primera!==null && $c['usuario'][$primera]>=$propios*self::SUGERENCIA_DEFECTO) {
+				arsort($c['escritura'][$primera]);
+				$defecto=(string)key($c['escritura'][$primera]);
+			}
+			$r[$campo]=array('valores'=>$valores, 'defecto'=>$defecto);
+		}
+		return $r;
+	}
+
+	//Lo que se repite de un pedido a otro del mismo cliente, tomado de su último pedido capturado por el mismo usuario
+	//(así no se copia el asesor o las condiciones de otro vendedor). null si no hay. Los valores de lista se ajustan a
+	//las opciones actuales por su clave ("G03", "03"): si ya no existe, se deja vacío.
+	private function ultimo_pedido($idcliente, $idusuario)
+	{
+		$f=$this->filas("SELECT no_pedido, fecha_pedido, condiciones, asesor, levanto_pedido, medio, lab, autorizacion, metodo_pago, forma_pago,
+				uso_cfdi, empaque
+			FROM pg_pedidos WHERE idcliente=? AND idusuario=? AND estatus2=1 AND tipo<>4 ORDER BY idpg_pedidos DESC LIMIT 1",
+			'is', array((int)$idcliente, (string)$idusuario));
+		if (!$f) {
+			return null;
+		}
+		$f=$f[0];
+		$limpio=function ($v, $max) {
+			$v=trim(preg_replace('/\s+/u', ' ', (string)$v));
+			return mb_check_encoding($v, 'UTF-8') ? mb_substr($v, 0, $max) : '';
+		};
+		$por_clave=function ($v, $lista) {
+			$clave=strtoupper(trim(strtok(trim((string)$v), '-')));
+			foreach ($lista as $opcion) {
+				if ($clave!=='' && strtoupper(trim(strtok($opcion, '-')))===$clave) {
+					return $opcion;
+				}
+			}
+			return '';
+		};
+		$detalle=array();
+		foreach (self::$campos_sugeridos as $columna => $campo) {
+			$detalle[$campo]=$limpio($f[$columna], $campo==='asesor' || $campo==='levanto' || $campo==='autorizacion' ? 100 : 50);
+		}
+		$metodo=strtoupper(trim((string)$f['metodo_pago']));
+		$detalle['metodo_pago']=isset(self::$metodos_pago[$metodo]) ? $metodo : '';
+		$detalle['forma_pago']=$por_clave($f['forma_pago'], self::$formas_pago);
+		$detalle['uso_cfdi']=$por_clave($f['uso_cfdi'], self::$usos_cfdi);
+		$empaque='';
+		foreach (self::$empaques as $e) {
+			if (mb_strtolower($e, 'UTF-8')===mb_strtolower(trim((string)$f['empaque']), 'UTF-8')) {
+				$empaque=$e;
+			}
+		}
+		return array('no_pedido'=>(string)$f['no_pedido'], 'fecha'=>substr((string)$f['fecha_pedido'], 0, 10), 'detalle'=>$detalle,
+			'empaque'=>$empaque);
+	}
+
+	//Un cliente con sus datos de facturación, sus direcciones de entrega y lo que se repite de su último pedido
+	public function cliente($idcliente, $idusuario)
 	{
 		$idcliente=(int)$idcliente;
 		$c=$this->filas("SELECT idcliente, no_cliente, nombre, rfc, telefono, calle, numero, interior, colonia, municipio, estado, cp, email, lugar
@@ -267,7 +381,8 @@ Class PedidoCaptura
 		return array('id'=>(int)$f['idcliente'], 'numero'=>(string)$f['no_cliente'], 'nombre'=>trim((string)$f['nombre']), 'rfc'=>(string)$f['rfc'],
 			'telefono'=>(string)$f['telefono'], 'email'=>(string)$f['email'], 'calle'=>(string)$f['calle'], 'numero_ext'=>(string)$f['numero'],
 			'interior'=>(string)$f['interior'], 'colonia'=>(string)$f['colonia'], 'ciudad'=>(string)$f['municipio'], 'estado'=>(string)$f['estado'],
-			'cp'=>(string)$f['cp'], 'lugar'=>(string)$f['lugar'], 'facturacion'=>$facturacion, 'entregas'=>$entregas);
+			'cp'=>(string)$f['cp'], 'lugar'=>(string)$f['lugar'], 'facturacion'=>$facturacion, 'entregas'=>$entregas,
+			'ultimo'=>$this->ultimo_pedido($idcliente, $idusuario));
 	}
 
 	//Pedidos anteriores de un cliente (los más recientes primero) con sus productos, para repetirlos en la captura.
@@ -336,6 +451,8 @@ Class PedidoCaptura
 
 	private static function de_lista($valor, $lista, $etiqueta, $vacio=true)
 	{
+		//Espacios de más no cuentan (un borrador de antes puede traer el uso de CFDI con doble espacio)
+		$valor=trim(preg_replace('/\s+/u', ' ', (string)$valor));
 		if ($valor==='' && $vacio) {
 			return '';
 		}

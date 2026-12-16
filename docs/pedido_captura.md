@@ -11,21 +11,55 @@ decide cuándo usar la nueva para todos, igual que con el menú nuevo.
 | `ajax/pedido_captura.php` | Peticiones: `iniciar`, `catalogo`, `clientes`, `cliente`, `historial`, `practica`, `guardar`. |
 | `modelos/PedidoCaptura.php` | Reglas, validación y el guardado en una sola transacción. |
 | `sql/2026_12_10_pedido_captura.sql` | Ajuste `pedido_nuevo_activo` (inactivo). |
+| `scripts/pedido_eleccion.js`, `css/pedido_eleccion.css` | Aviso de la nueva versión en Pedidos > Nuevo (ver «Aviso de la nueva versión»). |
+| `ajax/pedido_eleccion.php` | Registra lo que elige cada usuario en el aviso. |
+| `modelos/PedidoCapturaUso.php` | Elecciones, pedidos guardados con la nueva y el resumen del panel. |
+| `sql/2026_12_15_pedido_captura_uso.sql` | Tablas `pedido_captura_eleccion` y `pedido_captura_pedido`. |
 
 ## Activación
 
-1. Ejecutar `sql/2026_12_10_pedido_captura.sql`, en QA y en producción. Si no se ejecuta, el panel crea el registro al
-   guardar por primera vez, pero así queda igual que los demás ajustes.
+1. Ejecutar `sql/2026_12_10_pedido_captura.sql` y `sql/2026_12_15_pedido_captura_uso.sql`, en QA y en producción. Si
+   no se ejecuta el primero, el panel crea el registro al guardar por primera vez, pero así queda igual que los demás
+   ajustes. Sin el segundo todo funciona, pero no se registra el uso y el panel pide el script.
 2. Mientras el ajuste esté inactivo:
    - Los **developers** ven la captura nueva en el enlace **Pedidos > Nuevo**, con el aviso "Vista previa para developers".
    - Los **demás usuarios** siguen en `sale_product.php`. Si abren `pedido_captura.php` directamente, se les redirige ahí.
+   - No hay aviso de la nueva versión ni resumen de uso en el panel.
 3. Para activarla para todos: **Panel de administración > Pedidos > "Usar la captura nueva de pedidos para todos"**.
    - Pide contraseña y código TOTP, como todo el panel.
    - El cambio queda en la bitácora.
    - Aplica en la siguiente página de cada usuario. Los ajustes se leen de `ajustes.json`, sin abrir conexión a la base.
+   - Desde ese momento, **Pedidos > Nuevo** muestra a todos (developers incluidos) el aviso de la nueva versión y cada
+     usuario elige con cuál capturar. El panel muestra cuántos usan cada una.
 4. Para volver atrás, se desmarca el mismo ajuste. No hay que migrar nada: los pedidos que guarda la captura nueva son
    iguales a los de la anterior.
 5. Desde la captura nueva siempre hay un enlace **"Usar la captura anterior"**.
+
+## Aviso de la nueva versión (con la captura nueva activa para todos)
+
+Al dar clic en **Pedidos > Nuevo**, en lugar de abrir una captura, se muestra una ventana: "Ya está disponible una
+nueva forma de capturar pedidos", con tres ventajas y dos botones, **Usar la nueva versión** y **Seguir con la
+anterior**.
+- Aparece cada vez que se da clic en Nuevo: el usuario puede cambiar de captura en cualquier pedido. Si ya eligió
+  antes, la ventana dice cuál y deja el foco en ese botón (con Enter repite la elección). La última elección se
+  recuerda en el navegador (`localStorage`), sin consultar la base.
+- Esc, la ✕ o un clic fuera la cierran sin elegir y sin registrar nada.
+- Ctrl/Cmd + clic o clic con la rueda abren la captura nueva en otra pestaña, sin la ventana.
+- Si el script no carga, el enlace abre la captura nueva, que tiene "Usar la captura anterior".
+- Los dos menús (`header.php` y `header_nuevo.php`) marcan el enlace con `data-pedido-nuevo`; `header_selector.php`
+  carga el script solo con el ajuste activo.
+
+**Qué se registra** (`modelos/PedidoCapturaUso.php`):
+- `pedido_captura_eleccion`: por usuario, la última elección, cuántas veces eligió cada una y las fechas. Cuenta el
+  aviso y el enlace "Usar la captura anterior" de la nueva. Lo manda `ajax/pedido_eleccion.php` (POST, mismo sitio,
+  token CSRF de la sesión); si no responde en 1.5 s la página abre la captura de todos modos.
+- `pedido_captura_pedido`: cada pedido guardado con la captura nueva, después de confirmar el guardado. Si falla, solo
+  queda en el log: nunca impide guardar. Los demás pedidos guardados (`estatus2 = 1`) son de la anterior, que no se
+  modifica.
+
+**En el panel** (pestaña Pedidos, solo con el ajuste activo): usuarios que eligen la nueva y la anterior (por su
+última elección); usuarios y pedidos guardados con cada una desde la activación (fecha del último cambio del ajuste);
+y el detalle por usuario. No cuenta a los developers. Quien guardó con las dos cuenta en ambas.
 
 Los demás enlaces a `sale_product.php?pedido=N` no cambian; por ejemplo, los de notificaciones y listas. Esa vista
 sigue siendo la consulta del pedido.
@@ -92,7 +126,7 @@ sigue siendo la consulta del pedido.
   La nueva salta los números ya usados, pero la anterior no. El riesgo desaparece al activar la nueva para todos.
 - **Borrador con días.** Al continuarlo, precio, código y nombre se toman del catálogo actual. Los productos que ya
   no están activos se marcan y no dejan avanzar hasta quitarlos.
-- **Acentos perdidos en el catálogo (dato, no código).** En QA, 408 de los 2,829 productos de `productos_clasif` tienen
+- **Acentos perdidos en el catálogo (dato, no código).** En la copia de producción, 408 de los 2,885 productos activos de `productos_clasif` tienen
   "??" en lugar de una letra acentuada o una Ñ. Ejemplos: "ENTREPA??O" y "LIM??N". Está guardado así en la base
   (bytes `3F3F`), así que se ve igual en las dos capturas y en los pedidos. Se corrige en los datos, no en este
   módulo.
@@ -126,14 +160,96 @@ inicio de la línea de tiempo; en la anterior era la hora en que se elegía el t
 - "¿Se adjunta factura o recibo?" se pregunta también con dirección nueva; antes solo con una existente.
 - Editar la facturación cambia solo la dirección elegida; antes cambiaba todas las del cliente.
 - La numeración se calcula en el servidor con la misma regla. Si el número que sale ya existe, se toma el siguiente libre.
+- **Uso de CFDI con un solo espacio.** En la captura anterior las opciones no tienen `value`, así que el navegador manda
+  el texto con los espacios juntados: en la base queda "G03 - Gastos en General". La nueva tenía "G03 -  Gastos en
+  General" (doble espacio, copiado del HTML) en G03, I02 y demás. Ahora guarda el mismo texto que la anterior; el
+  servidor junta los espacios antes de comparar y los borradores de antes se corrigen al continuarlos. Ningún código
+  depende del doble espacio.
+
+## Revisión con los datos de producción (QA actualizado el 2026-12-15)
+
+QA es ahora una copia de producción (11,386 pedidos, el último 50532), con los flujos, procesos y el mapa de datos de
+todo lo recopilado. Se volvió a comparar el guardado de `sale_product.php` con este módulo, solo con consultas de
+lectura.
+
+### Lo que se confirmó igual
+
+- **Numeración.** La regla del servidor da el siguiente número correcto en todos los lugares (No. de control 8674; Zuno
+  4260, AJM 2412, Fábrica 1163, Ventas Alterno 832, AnaVentas 12). En 12 meses no hay números repetidos.
+- **Lo que se llena después de guardar** no le toca a la captura, ni a la anterior ni a esta:
+  - `fecha_entrega` la asigna Embarques (444 veces en 12 meses, en promedio 28 h después de guardar);
+  - `pg_detped`, `cant_procesada` y `check_entrega` los llenan producción y entregas desde `list_pedidos.php`
+    (dividir producto, entregas parciales);
+  - `subtotal`, `iva` y `total` de `pg_pedidos` quedan vacíos en el 97% de los pedidos: solo los llena
+    `upd_importes`, que usan los administradores.
+- **Columnas que ya no se usan.** `coordenadas`, `empaque`, `horario_ent` y `dir_ent` de `dir_entregas_esp` están
+  vacías en el 100% de los pedidos recientes; la captura nueva tampoco las llena.
+- **Borradores abandonados.** La anterior deja 2,713 pedidos a medias en la base (54 en los últimos 30 días). La
+  nueva no deja ninguno.
+- **Permisos.** Los distribuidores (la categoría que más usa `sale_product.php`) tienen los mismos permisos aquí.
+
+### Lo nuevo que se agregó
+
+Del flujo de `sale_product.php` (91 visitas) y de los 752 pares de pedidos seguidos de un mismo cliente con el mismo
+usuario (12 meses), contando solo cuando el pedido anterior traía el dato (así se mide lo que hace el precargado):
+
+| Dato | Igual en el siguiente | Distinto | Quedó vacío |
+|---|---|---|---|
+| LAB | 99% | 0% | 1% |
+| Asesor, levantó | 98% | 2% | 0% |
+| Método de pago | 97% | 1% | 2% |
+| Autorización | 94% | 2% | 3% |
+| Medio | 93% | 6% | 1% |
+| Uso de CFDI | 92% | 6% | 1% |
+| Forma de pago | 90% | 7% | 2% |
+| Empaque | 85% | 15% | 0% |
+| Condiciones | 83% | 16% | 0% |
+
+Condiciones y empaque son los que más cambian (uno de cada seis pedidos): por eso el aviso pide revisarlos.
+
+Además, cada usuario pone casi siempre lo mismo: Aldo (Zuno, 403 pedidos) pone asesor "Ana" 367 veces, autorización
+"Adriana Ponce", medio "recomendacion" y LAB "Gdl"; Ventas pone asesor "Ventas" y condiciones "Contado". En la
+anterior se escribe a mano cada vez, con variantes ("Recomendación", "recomendacion", "Adriana Por"…).
+
+1. **Precargar del último pedido del cliente.** Al elegir un cliente existente, condiciones, asesor, levantó, medio,
+   LAB, autorización, método y forma de pago, uso de CFDI y empaque toman lo de su último pedido guardado **con el
+   mismo usuario** (`PedidoCaptura::ultimo_pedido`, que llega en `op=cliente` como `ultimo`). La forma de pago y el uso
+   de CFDI se buscan por su clave en la lista actual; lo que ya no existe en la lista se deja vacío.
+2. **Lo que el usuario pone casi siempre.** `op=iniciar` trae `sugerencias` (`PedidoCaptura::sugerencias`): de los
+   pedidos de 12 meses, los valores que el usuario usó al menos 2 veces (y, en condiciones, medio y LAB, los de todos
+   con al menos 3), sin distinguir mayúsculas ni acentos y con la forma más usada. Si un valor está en el 60% o más
+   de sus pedidos (con 5 o más), se pone solo en un pedido nuevo. Si no hay, asesor y levantó llevan el nombre del
+   usuario, como antes. Los demás valores se ofrecen como sugerencias al escribir (lista del navegador).
+3. **Qué es automático.** Cada campo precargado se marca como "del cliente" o "del usuario" (`estado.auto`). Al
+   editarlo deja de ser automático y ya no se reemplaza. Al cambiar de cliente, los automáticos toman lo del nuevo
+   cliente; con cliente nuevo regresan a lo del usuario.
+4. **Se dice de dónde salió.** En Detalle y pago: "Tomado del último pedido de este cliente (No. 4259, 14 dic 2026):
+   … Lo que usted pone casi siempre: … Revíselos y cambie lo que este pedido lleve distinto." En Entrega, bajo el
+   empaque: "Como en el último pedido de este cliente (No. N)".
+5. **Filtros de subtipo y submodelo.** Desde el 10 de diciembre `sale_product.php` busca por niveles: tipo → subtipo →
+   modelo → submodelo → tamaño. La nueva agrega Subtipo (sillas con o sin paleta, pizarrón, corte, rotafolio…) y
+   Submodelo a los filtros. Solo aparecen cuando los productos que se ven los tienen.
+6. **Otros colores.** El 12% de los pedidos lleva el mismo modelo y tamaño en varios colores (3.5 en promedio), y
+   "Cambio de producto" después de guardar (131 veces, 92 pedidos) es casi siempre cambiar el color. La franja del
+   último agregado ofrece "Otros colores (N)": deja en los resultados ese producto en todos sus colores para
+   agregarlos con +, con un filtro "Colores de SBCOSOL13 ✕" que se quita con un clic.
+   - Los colores se reconocen por el **código**, no por modelo y tamaño del catálogo: mismo código y familia salvo
+     las dos letras finales (SBCOSOL13**AZ**, MRFOR61275**NA**). Modelo y tamaño no sirven: la silla con solera, la de
+     parrilla y la de raqueta comparten modelo "CONCHA" y tamaño "PRIMARIA"; los 12 colores de la mesa MRFOR61275
+     traen tres tamaños distintos ("SECUNDARIA", "60 cm x 120 cm", "MAESTRO"); y 843 de 846 mesas no tienen color en
+     el catálogo. Con el código salen 317 grupos con 2,041 productos.
+   - Si todas las terminaciones son de color (AZ, VE, RO, NA, AM, NE, GR, TI, BL…) dice "Otros colores"; si no (letras
+     sueltas A–Z, estructuras), "Otras versiones".
+
+Ninguna de estas mejoras cambia lo que se escribe en la base: solo llena antes los mismos campos.
 
 ## Decisiones de diseño (con datos de Procesos y Flujos)
 
 - **Captura rápida.** La mediana de captura es de 6 min y el p90 de 18 min.
-  - El catálogo completo se descarga una vez (~340 KB, 2,829 productos) mientras el usuario elige tipo y cliente.
+  - El catálogo completo se descarga una vez (~340 KB, 2,885 productos) mientras el usuario elige tipo y cliente.
   - Buscar y filtrar es instantáneo y no vuelve al servidor.
-  - **Familias.** Los productos se agrupan por familia, en una lista con su conteo ("Todo el catálogo 2,829, Mesa 824,
-    Silla 796…"). La familia es el mismo dato que usaba el filtro "Tipo" (`prod_tipo` del catálogo); un producto sin
+  - **Familias.** Los productos se agrupan por familia, en una lista con su conteo ("Todo el catálogo 2,885, Mesa 846,
+    Silla 825…"). La familia es el mismo dato que usaba el filtro "Tipo" (`prod_tipo` del catálogo); un producto sin
     tipo iría a "Sin tipo". Así cada producto está en una y solo una familia, y la suma de las familias siempre es
     igual a "Todo el catálogo", también con texto escrito o con filtros de modelo, tamaño y color. Las familias con 0
     se siguen mostrando (en gris). Con espacio (unos 720 px de paso) la lista va a la izquierda; en pantallas
@@ -159,7 +275,7 @@ inicio de la línea de tiempo; en la anterior era la hora en que se elegía el t
   - Al elegir uno se preseleccionan su facturación (si solo tiene una) y su última dirección de entrega.
   - El cliente nuevo se registra en el mismo paso, sin salir de la pantalla.
 - **Comercial** es el 95% de los pedidos: es la primera tarjeta y lleva la marca "El más usado".
-- **Sin precio.** 955 productos del catálogo no tienen precio (no están ligados a `productos`).
+- **Sin precio.** 931 productos del catálogo no tienen precio (no están ligados a `productos`).
   - Se marcan como "Sin precio" antes de agregarlos.
   - El resumen avisa cuántos lleva el pedido.
   - El total del resumen es un estimado con los precios del catálogo.
@@ -326,6 +442,66 @@ no escribe ni borra el borrador de `localStorage` (y un borrador marcado como pr
     `guardar` de la prueba, enviada a propósito);
   - al salir, el pedido real y su borrador quedan intactos;
   - las 66 comprobaciones de la captura siguen bien en los tres anchos.
+- **Revisión con datos de producción (2026-12-15).** Contra el QA nuevo, en Chrome a 300, 768 y 1440 px, con el
+  guardado bloqueado en la red. Como el usuario developer no tiene pedidos propios, las respuestas de `iniciar` y
+  `cliente` se completaron en el navegador con los valores reales de un usuario de Zuno:
+  - consultas: sugerencias de los usuarios 2, 6 y 25 y último pedido de clientes reales (otro usuario recibe nada);
+    `iniciar` responde en 0.3–0.6 s;
+  - pedido nuevo con lo del usuario; al elegir cliente, todo lo del último pedido (y la autorización del usuario,
+    que ese pedido no traía); avisos en Detalle y en Entrega; sugerencias al escribir;
+  - un campo editado se queda al cambiar a cliente nuevo; los demás regresan a lo del usuario;
+  - ninguna opción de uso de CFDI con doble espacio; un borrador de antes con "G03 -  Gastos en General" queda con un
+    espacio al continuarlo;
+  - Subtipo en Silla (con paleta, sin paleta, banco); la suma de familias sigue igual a "Todo el catálogo";
+  - "Otros colores (4)" de SBCOSOL13AZ, "Otros colores (11)" de MRFOR61275NA y "Otras versiones (25)" de la letra
+    suelta CL19SA dejan exactamente ese grupo (y las familias cuadran); el filtro se quita con su ✕;
+  - la guía menciona los datos precargados (paso Detalle), "Otros colores" y el filtro de subtipo;
+  - el catálogo cuadra con la base (2,885 y cada familia); las 66 comprobaciones de la captura y las 58 de la guía
+    siguen bien en los tres anchos; sin desbordes ni errores de JavaScript propios.
+
+## Comparación de lo guardado: captura anterior contra nueva (QA, 2026-12-15)
+
+Se capturaron los mismos pedidos con las dos capturas, como el usuario developer (lugar Fábrica), manejando cada una
+desde el navegador (la anterior con sus propios diálogos y botones; la nueva con su interfaz). Antes y después de
+cada pedido se tomó una foto de la base: los registros nuevos de todas las tablas y el estado de los registros ya
+existentes que el pedido podía tocar (cliente, sus direcciones de facturación y entrega, productos y su liga).
+
+| Variante | Tipo | Cliente | Facturación | Entrega | Anterior | Nueva |
+|---|---|---|---|---|---|---|
+| V1 | Comercial | nuevo | nueva | nueva, copiando la del cliente; camión; con factura | 50535 | 50542 |
+| V2 | Comercial | existente | existente | existente; local | 50536 | 50543 |
+| V3 | Comercial | existente | existente corregida (teléfono y correo) | nueva, otra ciudad; paquetería | 50537 | 50544 |
+| V4 | Licitación | existente | existente | existente; sin factura; 4 documentos; observaciones | 50539 | 50545 |
+| V5 | Muestras | existente | existente | la nueva de V3; 1 documento | 50540 | 50546 |
+| V6 | Existencias | (fijo) | (fijo) | (fijo) | 50541 | 50547 |
+
+Hay productos con precio, con descripción y nota editadas, y un producto sin liga (V1, crea su registro en
+`productos` y lo liga en `productos_clasif`).
+
+**Resultado: lo guardado es igual.** Se compararon columna por columna `pg_pedidos`, `pg_detalle_pedidos`,
+`dir_entregas_esp`, `dir_facturacion_esp`, `clientes_detalle`, `documentos`, los clientes y direcciones nuevos y los
+cambios a direcciones existentes (estatus, horario, datos corregidos), sin ignorar más que ids, folios y fechas.
+`fecha_envio_enlace` queda igual a `fecha_pedido` en las dos, la numeración (control y pedido) siguió consecutiva al
+intercalar ambas, y los archivos quedan en `files/<pedido>/` con los mismos nombres (`1_orden_compra.pdf`,
+`2_contrato.pdf`…) y los mismos tipos, incluido el tipo 1 "sin factura".
+
+El producto sin liga se revisó aparte: la anterior lo creó en un intento previo que no se terminó (el 3332, ligado a
+la clasificación 1073), así que en su V1 ya estaba ligado; la nueva creó el 3333 y lo ligó a la 1072. Los dos
+registros son iguales salvo el código, nombre y color de cada clasificación (familia 7, medida 61x51, precio 0.00,
+estatus 0, `idtbl_prod` 0, sin imagen). Fuera de eso, ninguna tabla (de las que tienen id autoincremental, que es como
+se detectan los registros nuevos) recibió registros en una captura y no en la otra.
+
+Las únicas diferencias son las correcciones ya descritas:
+- `cant_prod_pedido`: 0 en la anterior, la suma de cantidades en la nueva (todas las variantes).
+- Observaciones de licitación (V4): la anterior las guarda al teclear (`update_observ_lic`), pero al guardar el pedido
+  el `UPDATE` de `guardar_pedido` (`modelos/Diseno.php`) pone `observaciones=''`; la nueva las conserva.
+
+**Error encontrado en el camino (no es de la captura nueva).** La anterior sube los documentos de licitación a la
+vez, cada uno en su petición. Desde la subida segura (`config/subida_documentos.php`, 2026-12-05), si dos peticiones
+llegaban juntas y la carpeta `files/<pedido>/` no existía, una creaba la carpeta y la otra fallaba con "No se pudo
+crear la carpeta del pedido en el servidor.". Ahora, si `mkdir` falla, se vuelve a revisar si la carpeta ya existe.
+Depende de que las peticiones coincidan: en la copia de producción del 2026-12-15, las dos licitaciones con documentos
+desde el 2026-12-05 (50495 y 50525) quedaron completas.
 
 ## Para producción
 
@@ -336,8 +512,8 @@ no escribe ni borra el borrador de `localStorage` (y un borrador marcado como pr
    ('pg_pedidos','pg_detalle_pedidos','clientes','clientes_detalle','dir_entregas','dir_entregas_esp',
     'dir_facturacion','dir_facturacion_esp','documentos','productos','productos_clasif');
    ```
-2. Ejecutar `sql/2026_12_10_pedido_captura.sql`. Deja el ajuste inactivo: nadie más que los developers ve la captura
-   nueva.
+2. Ejecutar `sql/2026_12_10_pedido_captura.sql` y `sql/2026_12_15_pedido_captura_uso.sql`. El primero deja el ajuste
+   inactivo: nadie más que los developers ve la captura nueva. El segundo solo crea dos tablas vacías.
 3. Push a `main` y Deploy.
 4. Un developer captura desde **Pedidos > Nuevo** un pedido **real**, uno que de todos modos había que capturar, y
    revisa en la consulta:
@@ -346,4 +522,5 @@ no escribe ni borra el borrador de `localStorage` (y un borrador marcado como pr
 
    No conviene un pedido ficticio para luego cancelarlo o borrarlo: los números salen de contar pedidos, y con uno
    menos la captura anterior repetiría un número ya usado.
-5. Cuando se decida, activarla en **Panel > Pedidos**. Para volver atrás basta desmarcarla.
+5. Cuando se decida, activarla en **Panel > Pedidos**: todos ven el aviso de la nueva versión y eligen. El uso se ve
+   en la misma pestaña. Para volver atrás basta desmarcarla.

@@ -58,6 +58,20 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                     #pa_tbl_bitacora td, #pa_tbl_bitacora th { font-size: 12px; vertical-align: top !important; }
                     #pa_tbl_bitacora .valor { max-width: 260px; word-break: break-all; color: #555; }
                     .pa_aviso_critico { border-left: 4px solid #C62828; background-color: #FFF5F5; padding: 8px 12px; margin-bottom: 12px; }
+                    .pa_uso { border: 1px solid #e5e5e5; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; }
+                    .pa_uso_cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+                    .pa_uso_cabeza label.titulo { margin: 0; }
+                    .pa_uso_kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 6px; }
+                    .pa_kpi { background-color: #F7F9FA; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; }
+                    .pa_kpi_etq { color: #73879C; font-size: 12px; }
+                    .pa_kpi_val { color: #2A3F54; font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+                    .pa_kpi_det { color: #73879C; font-size: 11.5px; }
+                    .pa_uso_detalle { margin-top: 10px; }
+                    .pa_uso_detalle summary { cursor: pointer; color: #2A3F54; font-weight: 600; font-size: 12.5px; }
+                    .pa_tbl_uso { margin-top: 8px; }
+                    .pa_tbl_uso td, .pa_tbl_uso th { font-size: 12px; white-space: nowrap; }
+                    .pa_tbl_uso th { white-space: normal; vertical-align: bottom !important; }
+                    .pa_tbl_uso .num { text-align: right; font-variant-numeric: tabular-nums; }
                   </style>
 
                   <div class="x_title">

@@ -39,7 +39,7 @@ if (!function_exists('ajustes_definiciones'))
 				'ayuda'=>'0 = desactivado. Recomendado: 60 a 120. Revisar si hay mensajes nuevos en el chat no cuenta como actividad.'),
 			'pedido_nuevo_activo'=>array('tipo'=>'bool', 'defecto'=>0, 'seccion'=>'pedidos', 'critico'=>true,
 				'etiqueta'=>'Usar la captura nueva de pedidos para todos',
-				'ayuda'=>'El enlace "Nuevo" del menú abre la captura nueva (pedido_captura.php) en lugar de sale_product.php. Los developers siempre la ven. La captura anterior sigue disponible desde la nueva.'),
+				'ayuda'=>'Al dar clic en Pedidos > Nuevo, cada usuario ve un aviso de la nueva versión y elige entre la captura nueva (pedido_captura.php) y la anterior (sale_product.php). Inactivo: el enlace abre la anterior y solo los developers ven la nueva.'),
 		);
 	}
 

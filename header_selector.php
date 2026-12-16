@@ -108,6 +108,18 @@ if (!empty($ctx_menu['es_developer']) || !empty($ajustes_chat['soporte_activo'])
     .(!empty($ctx_menu['es_developer']) ? 1 : 0).'" data-bienvenida="'
     .htmlspecialchars($ajustes_chat['soporte_bienvenida'], ENT_QUOTES, 'UTF-8').'"></script>';
 }
+
+//Aviso de la nueva captura de pedidos: solo cuando un developer la activó para todos. Al dar clic en Pedidos > Nuevo
+//el usuario elige entre la nueva y la anterior, y la elección queda para el resumen del panel (scripts/pedido_eleccion.js,
+//ajax/pedido_eleccion.php). No consulta la base al cargar.
+if (!empty($ajustes_menu['pedido_nuevo_activo'])) {
+  if (empty($_SESSION['pedido_eleccion_csrf'])) {
+    $_SESSION['pedido_eleccion_csrf']=bin2hex(random_bytes(32));
+  }
+  echo '<link rel="stylesheet" href="css/pedido_eleccion.css?v='.(int)@filemtime(__DIR__.'/css/pedido_eleccion.css').'">'
+    .'<script src="scripts/pedido_eleccion.js?v='.(int)@filemtime(__DIR__.'/scripts/pedido_eleccion.js').'" data-csrf="'
+    .htmlspecialchars($_SESSION['pedido_eleccion_csrf'], ENT_QUOTES, 'UTF-8').'" data-usuario="'.(int)$_SESSION['idusuario'].'"></script>';
+}
 ?>
 
 <?php

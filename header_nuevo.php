@@ -200,7 +200,7 @@
                 <?php if (tiene_acceso('pedidos_nuevo') || tiene_acceso('pedidos_todos') || tiene_acceso('pedidos_reportes')) { ?>
                   <li><a><i class="fa fa-tasks"></i> Pedidos <span class="fa fa-chevron-down"></span></a>
                     <ul class="nav child_menu">
-                      <?php if (tiene_acceso('pedidos_nuevo')) { ?><li><a href="<?php echo isset($url_pedido_nuevo) ? $url_pedido_nuevo : 'sale_product.php'; ?>">Nuevo</a></li><?php } ?>
+                      <?php if (tiene_acceso('pedidos_nuevo')) { ?><li><a href="<?php echo isset($url_pedido_nuevo) ? $url_pedido_nuevo : 'sale_product.php'; ?>" data-pedido-nuevo="1">Nuevo</a></li><?php } ?>
                       <?php if (tiene_acceso('pedidos_todos')) { ?><li><a href="list_pedidos.php">Todos</a></li><?php } ?>
                       <?php if (tiene_acceso('pedidos_reportes')) { ?><li><a href="reportes.php">Reportes</a></li><?php } ?>
                     </ul>

@@ -253,7 +253,7 @@
       nota.style.marginBottom = "12px";
       nota.appendChild(crear("span", "pa_estado " + (nueva ? "no" : "si"), nueva ? "Captura nueva" : "Captura anterior"));
       nota.appendChild(document.createTextNode(nueva
-        ? " Todos los usuarios capturan en pedido_captura.php."
+        ? " Al dar clic en Pedidos > Nuevo, cada usuario ve el aviso y elige entre la captura nueva y la anterior."
         : " Los usuarios capturan en sale_product.php; solo los developers ven la captura nueva."));
       form.appendChild(nota);
       var probar = crear("a", "", "Abrir la captura nueva");
@@ -264,6 +264,12 @@
       p.appendChild(probar);
       p.appendChild(document.createTextNode(" · ver docs/pedido_captura.md antes de activarla"));
       form.appendChild(p);
+      //Cuántos usuarios usan cada captura: solo con la nueva activa para todos (es cuando aparece el aviso)
+      if (nueva) {
+        var uso = crear("div", "pa_uso");
+        form.appendChild(uso);
+        cargarUso(uso);
+      }
     }
 
     claves.forEach(function (k) {
@@ -312,6 +318,95 @@
     form.appendChild(boton);
   }
 
+  // ===================== Uso de las capturas de pedidos =====================
+  //Elección de cada usuario en el aviso de Pedidos > Nuevo y pedidos guardados con cada captura desde la activación
+  //(ajax/panel_admin.php?op=uso_pedidos, modelos/PedidoCapturaUso.php). Sin developers.
+
+  function tarjetaUso(etiqueta, valor, detalle) {
+    var t = crear("div", "pa_kpi");
+    t.appendChild(crear("span", "pa_kpi_etq", etiqueta));
+    t.appendChild(crear("span", "pa_kpi_val", String(valor)));
+    t.appendChild(crear("span", "pa_kpi_det", detalle));
+    return t;
+  }
+
+  function plural(n, palabra) { return n + " " + palabra + (n == 1 ? "" : "s"); }
+  function fechaCorta(f) { return f ? String(f).slice(0, 16) : ""; }
+
+  function cargarUso(caja) {
+    caja.innerHTML = "";
+    var cabeza = crear("div", "pa_uso_cabeza");
+    cabeza.appendChild(crear("label", "titulo", "Uso de las capturas"));
+    var actualizar = crear("button", "btn btn-secondary btn-sm");
+    actualizar.type = "button";
+    actualizar.innerHTML = '<i class="fa fa-refresh"></i> Actualizar';
+    actualizar.addEventListener("click", function () { cargarUso(caja); });
+    cabeza.appendChild(actualizar);
+    caja.appendChild(cabeza);
+    var estado = crear("p", "pa_nota", "Cargando...");
+    caja.appendChild(estado);
+
+    peticion("uso_pedidos").then(function (r) {
+      if (!document.body.contains(caja)) return;
+      if (!r.ok) {
+        estado.className = "pa_error";
+        estado.textContent = r.message || "No se pudo cargar el uso.";
+        return;
+      }
+      renovar(r);
+      caja.removeChild(estado);
+      if (r.falta_sql) {
+        caja.appendChild(crear("div", "pa_aviso_critico",
+          "Falta ejecutar sql/2026_12_15_pedido_captura_uso.sql en esta base: sin esas tablas no se registra qué captura usa cada usuario."));
+        return;
+      }
+      var t = r.totales;
+      var fila = crear("div", "pa_uso_kpis");
+      var usuarios = function (n) { return n == 1 ? "usuario" : "usuarios"; };
+      fila.appendChild(tarjetaUso("Eligen la nueva", t.eligen_nueva, usuarios(t.eligen_nueva) + ", por su última elección"));
+      fila.appendChild(tarjetaUso("Eligen la anterior", t.eligen_anterior, usuarios(t.eligen_anterior) + ", por su última elección"));
+      fila.appendChild(tarjetaUso("Guardaron en la nueva", t.usuarios_nueva, usuarios(t.usuarios_nueva) + " · " + plural(t.pedidos_nueva, "pedido")));
+      fila.appendChild(tarjetaUso("Guardaron en la anterior", t.usuarios_anterior, usuarios(t.usuarios_anterior) + " · " + plural(t.pedidos_anterior, "pedido")));
+      caja.appendChild(fila);
+      caja.appendChild(crear("span", "pa_ayuda",
+        "Elección: lo último que eligió cada usuario en el aviso de Pedidos > Nuevo (o en \"Usar la captura anterior\"). " +
+        "Pedidos: guardados desde la activación" + (r.desde ? " (" + fechaCorta(r.desde) + ")" : "") + "; quien usó las dos cuenta en ambas. " +
+        "No incluye developers."));
+
+      var detalle = crear("details", "pa_uso_detalle");
+      detalle.appendChild(crear("summary", "", "Ver por usuario (" + r.usuarios.length + ")"));
+      if (!r.usuarios.length) {
+        detalle.appendChild(crear("p", "pa_nota", "Aún no hay registros: aparecen cuando los usuarios eligen en el aviso o guardan pedidos."));
+      } else {
+        var envoltura = crear("div", "");
+        envoltura.style.overflowX = "auto";
+        var tabla = crear("table", "table table-sm pa_tbl_uso");
+        var cab = crear("tr");
+        ["Usuario", "Lugar", "Eligió", "Elecciones (nueva / anterior)", "Pedidos (nueva / anterior)", "Último uso"]
+          .forEach(function (c, i) { cab.appendChild(crear("th", i == 3 || i == 4 ? "num" : "", c)); });
+        var thead = crear("thead");
+        thead.appendChild(cab);
+        tabla.appendChild(thead);
+        var cuerpo = crear("tbody");
+        r.usuarios.forEach(function (u) {
+          var tr = crear("tr");
+          tr.appendChild(crear("td", "", u.nombre + (u.login ? " (" + u.login + ")" : "")));
+          tr.appendChild(crear("td", "", u.lugar));
+          tr.appendChild(crear("td", "", u.eleccion == "nueva" ? "Nueva" : u.eleccion == "anterior" ? "Anterior" : "Sin elegir"));
+          tr.appendChild(crear("td", "num", u.veces_nueva + " / " + u.veces_anterior));
+          tr.appendChild(crear("td", "num", u.pedidos_nueva + " / " + u.pedidos_anterior));
+          var ultimo = [u.fecha_eleccion, u.ultimo_pedido].filter(Boolean).sort().pop();
+          tr.appendChild(crear("td", "", fechaCorta(ultimo)));
+          cuerpo.appendChild(tr);
+        });
+        tabla.appendChild(cuerpo);
+        envoltura.appendChild(tabla);
+        detalle.appendChild(envoltura);
+      }
+      caja.appendChild(detalle);
+    });
+  }
+
   //Guardar una sección: solo los campos que cambiaron, todos juntos (o todos o ninguno)
   ["soporte", "mantenimiento", "login", "pedidos"].forEach(function (seccion) {
     el("pa_tab_" + seccion).addEventListener("submit", function (e) {
@@ -330,9 +425,9 @@
           !confirm("Se activará el MODO MANTENIMIENTO: todos los usuarios que no sean developers quedarán fuera del sistema de inmediato.\n\n¿Continuar?")) return;
       if (cambios.soporte_activo === "0" && !confirm("Los usuarios dejarán de ver el botón de soporte. ¿Continuar?")) return;
       if (cambios.pedido_nuevo_activo === "1" &&
-          !confirm("TODOS los usuarios capturarán pedidos en la captura nueva (pedido_captura.php).\n\n¿Continuar?")) return;
+          !confirm("TODOS los usuarios verán el aviso de la nueva versión al dar clic en Pedidos > Nuevo y podrán elegir entre la captura nueva y la anterior.\n\n¿Continuar?")) return;
       if (cambios.pedido_nuevo_activo === "0" &&
-          !confirm("Todos los usuarios regresarán a la captura anterior (sale_product.php). ¿Continuar?")) return;
+          !confirm("Se quita el aviso: todos los usuarios regresarán a la captura anterior (sale_product.php). ¿Continuar?")) return;
       msg.textContent = "";
       ocupado(form, true);
       peticion("guardar", { cambios: JSON.stringify(cambios) }).then(function (r) {

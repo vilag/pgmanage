@@ -221,7 +221,7 @@
                                 
                               <li><a><i class="fa fa-tasks"></i> Pedidos <span class="fa fa-chevron-down"></span></a>
                                   <ul class="nav child_menu">
-                                    <li><a href="'.(isset($url_pedido_nuevo) ? $url_pedido_nuevo : 'sale_product.php').'">Nuevo</a>
+                                    <li><a href="'.(isset($url_pedido_nuevo) ? $url_pedido_nuevo : 'sale_product.php').'" data-pedido-nuevo="1">Nuevo</a>
                                     <li><a href="list_pedidos.php">Todos</a>                                                                        
                                     <li><a href="reportes.php">Reportes</a> 
                           ';

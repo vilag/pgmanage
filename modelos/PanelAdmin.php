@@ -155,11 +155,21 @@ Class PanelAdmin
 		return $encontrado;
 	}
 
+	//Nombre de la cuenta en la app autenticadora, con el servidor: así no se confunde la de producción con la de QA.
+	//Sin el puerto: en el enlace otpauth un ":" (aun codificado) separa emisor y cuenta, y partiría el nombre.
+	public static function emisor()
+	{
+		$host=isset($_SERVER['HTTP_HOST']) ? preg_replace('/:\d*$/', '', strtolower((string)$_SERVER['HTTP_HOST'])) : '';
+		$host=preg_replace('/[^a-z0-9.\-]/', '', $host);
+		return $host=='' ? self::EMISOR : self::EMISOR.' ('.substr($host, 0, 60).')';
+	}
+
 	//Texto para la app autenticadora (algunas aceptan pegar este enlace)
 	public static function uri_otpauth($secreto_base32, $login)
 	{
-		$etiqueta=rawurlencode(self::EMISOR.':'.$login);
-		return 'otpauth://totp/'.$etiqueta.'?secret='.$secreto_base32.'&issuer='.rawurlencode(self::EMISOR).'&algorithm=SHA1&digits=6&period=30';
+		$emisor=self::emisor();
+		$etiqueta=rawurlencode($emisor).':'.rawurlencode($login);
+		return 'otpauth://totp/'.$etiqueta.'?secret='.$secreto_base32.'&issuer='.rawurlencode($emisor).'&algorithm=SHA1&digits=6&period=30';
 	}
 
 	// ===================== Base de datos =====================
@@ -182,6 +192,18 @@ Class PanelAdmin
 	public function totp_inscrito($idusuario)
 	{
 		return $this->registro_totp((int)$idusuario)!==null;
+	}
+
+	//'no' (sin inscribir), 'ok' o 'ilegible': hay registro pero la llave de este servidor no lo descifra. Pasa al
+	//copiar la base de producción a QA (cada servidor tiene su llave) o al cambiar llave_cifrado.
+	public function estado_totp($idusuario)
+	{
+		$idusuario=(int)$idusuario;
+		$registro=$this->registro_totp($idusuario);
+		if (!$registro) {
+			return 'no';
+		}
+		return self::descifrar($registro['secreto'], 'totp:'.$idusuario)===null ? 'ilegible' : 'ok';
 	}
 
 	//Marca el paso como usado. Solo una petición puede ganar con el mismo código (condición en el UPDATE).
@@ -253,7 +275,7 @@ Class PanelAdmin
 		}
 		$secreto=self::descifrar($registro['secreto'], 'totp:'.$idusuario);
 		if ($secreto===null) {
-			throw new ErrorPanel('No se pudo leer su código de verificación: la llave de config/entorno_admin.php no es la que se usó al inscribirlo. Vea docs/panel_admin.md.');
+			throw new ErrorPanel('Su código de verificación se configuró en otro servidor (por ejemplo, la base se copió de producción) y aquí no se puede leer. Vuelva a configurarlo con el código de instalación de este servidor.');
 		}
 		//Se revisan los dos siempre, para no revelar cuál falló
 		$clave_ok=$this->verificar_clave($idusuario, $clave);
@@ -266,12 +288,14 @@ Class PanelAdmin
 		$this->bitacora($idusuario, 'acceso');
 	}
 
-	//Paso 1 de la inscripción: devuelve un secreto nuevo (binario) que todavía no se guarda
+	//Paso 1 de la inscripción: devuelve un secreto nuevo (binario) que todavía no se guarda.
+	//También sirve para reemplazar un registro ilegible (ver estado_totp): pide lo mismo que la primera vez
+	//(contraseña + código de instalación de ESTE servidor), así que no abre una entrada nueva.
 	public function iniciar_inscripcion($idusuario, $clave, $codigo_instalacion)
 	{
 		$idusuario=(int)$idusuario;
 		$seguridad=$this->revisar_bloqueo($idusuario);
-		if ($this->totp_inscrito($idusuario)) {
+		if ($this->estado_totp($idusuario)=='ok') {
 			throw new ErrorPanel('Ya tiene un código de verificación configurado.');
 		}
 		$e=self::entorno();
@@ -298,6 +322,20 @@ Class PanelAdmin
 		}
 		$cifrado=self::cifrar($secreto, 'totp:'.$idusuario);
 		$ahora=self::ahora();
+		//Registro ilegible (copiado de otro servidor): se reemplaza solo si sigue siendo el mismo que no se pudo leer
+		$registro=$this->registro_totp($idusuario);
+		if ($registro && self::descifrar($registro['secreto'], 'totp:'.$idusuario)===null) {
+			$stmt=$conexion->prepare("UPDATE admin_totp SET secreto=?, ultimo_paso=?, fecha_alta=? WHERE idusuario=? AND secreto=?");
+			$stmt->bind_param('sisis', $cifrado, $paso, $ahora, $idusuario, $registro['secreto']);
+			$stmt->execute();
+			$ok=$stmt->affected_rows==1;
+			$stmt->close();
+			if (!$ok) {
+				throw new ErrorPanel('Su código de verificación cambió mientras lo configuraba. Recargue la página.');
+			}
+			$this->bitacora($idusuario, 'reinscripcion_totp', null, null, 'El código anterior no se podía leer con la llave de este servidor (base copiada de otro servidor o llave cambiada)');
+			return;
+		}
 		//INSERT, no REPLACE: un código ya inscrito solo se quita desde la base (ver docs/panel_admin.md)
 		//PHP 8.1+ lanza excepción con la clave duplicada; PHP 7.4 devuelve false
 		try {

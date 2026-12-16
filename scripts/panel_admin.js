@@ -22,6 +22,7 @@
   var ACCIONES = {
     acceso: "Entró al panel", acceso_fallido: "Intento fallido de entrada", bloqueo: "Panel bloqueado",
     inscripcion_totp: "Configuró su código de verificación", inscripcion_fallida: "Intento fallido al configurar código",
+    reinscripcion_totp: "Volvió a configurar su código (el anterior era de otro servidor)",
     cambio: "Cambio", cerrar: "Cerró el panel"
   };
   var NOMBRES_EXTRA = { menu_nuevo_global: "Menú del sistema para todos", flujos_ajustes: "Ajustes de Flujos" };
@@ -97,14 +98,22 @@
         el("pa_sug_llave").textContent = r.sugeridos.llave_cifrado;
         el("pa_sug_codigo").textContent = r.sugeridos.codigo_inscripcion;
         mostrarTarjeta("pa_sin_configurar");
-      } else if (!r.inscrito) {
-        mostrarTarjeta("pa_form_inscripcion");
+      } else if (!r.inscrito || r.reinscribir) {
+        mostrarInscripcion(r.reinscribir);
       } else if (r.restante > 0) {
         entrar();
       } else {
         mostrarTarjeta("pa_form_entrar");
       }
     });
+  }
+
+  //reinscribir: ya tenía código, pero se configuró con la llave de otro servidor (base copiada de producción)
+  function mostrarInscripcion(reinscribir) {
+    el("pa_ins_titulo").lastChild.textContent = reinscribir ? " Vuelva a configurar su código de verificación" : " Configure su código de verificación";
+    el("pa_ins_nota").style.display = reinscribir ? "none" : "";
+    el("pa_ins_reinscribir").style.display = reinscribir ? "" : "none";
+    mostrarTarjeta("pa_form_inscripcion");
   }
 
   el("pa_form_inscripcion").addEventListener("submit", function (e) {
@@ -119,6 +128,7 @@
       if (!r.ok) { error("pa_ins_error", r.message); return; }
       el("pa_secreto").textContent = r.secreto;
       el("pa_uri").textContent = r.uri;
+      el("pa_conf_emisor").textContent = r.emisor || "";
       mostrarTarjeta("pa_form_confirmar");
     });
   });
@@ -134,7 +144,7 @@
       if (!r.ok) {
         error("pa_conf_error", r.message);
         //Si el tiempo terminó hay que empezar de nuevo
-        if (/terminó/.test(r.message || "")) mostrarTarjeta("pa_form_inscripcion");
+        if (/terminó/.test(r.message || "")) { error("pa_ins_error", r.message); iniciar(); }
         return;
       }
       el("pa_secreto").textContent = "";
@@ -153,6 +163,7 @@
       ocupado(form, false);
       el("pa_clave").value = "";
       el("pa_codigo").value = "";
+      if (r.reinscribir) { mostrarInscripcion(true); return; }
       if (!r.ok) { error("pa_entrar_error", r.message); el("pa_clave").focus(); return; }
       csrf = r.csrf;
       entrar();

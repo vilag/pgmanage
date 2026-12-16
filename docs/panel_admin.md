@@ -87,9 +87,12 @@ del servidor (movimientos del historial, bitácoras) se queda como está: 6 hora
 DELETE FROM admin_totp WHERE idusuario = <id del developer>;
 ```
 
-**"La llave no es la que se usó al inscribirlo".** Cambió `llave_cifrado` (o se copió el archivo de otro servidor). Ponga
-la llave anterior, o borre los registros de `admin_totp` y que cada developer se inscriba otra vez. Cambiar la llave a
-propósito obliga a todos a reinscribirse; cambiar solo `codigo_inscripcion` no afecta a quien ya está inscrito.
+**"Su código de verificación se configuró en otro servidor".** El registro de `admin_totp` se cifró con otra llave:
+se copió la base de producción a QA (ver [QA](#qa)) o cambió `llave_cifrado`. El panel lo detecta y muestra *Vuelva a
+configurar su código de verificación*: pide contraseña + `codigo_inscripcion` **de este servidor** (lo mismo que la
+primera inscripción), y el registro ilegible se reemplaza. Queda en la bitácora como *Volvió a configurar su código*.
+Un registro que sí se puede leer nunca se reemplaza desde el panel. Cambiar la llave a propósito obliga a todos a
+reconfigurarlo; cambiar solo `codigo_inscripcion` no afecta a quien ya está inscrito.
 
 **El panel o el login quedaron bloqueados por intentos.** Espere los minutos indicados o borre los intentos fallidos:
 
@@ -123,8 +126,26 @@ directorio temporal del servidor.
 
 ## QA
 
-QA debe tener su propio `config/entorno_admin.php`, con una llave distinta a la de producción: si se copiaran datos de
-producción a QA, los secretos de `admin_totp` no funcionarían allí.
+QA debe tener su propio `config/entorno_admin.php`, con una llave distinta a la de producción. **No copie la llave de
+producción a QA para "arreglar" el acceso:** el archivo de QA vive en más equipos, y si se filtra serviría para leer
+los secretos de producción.
+
+**Después de copiar la base de producción a QA:**
+
+1. Abra el panel en QA. Muestra *Vuelva a configurar su código de verificación*, porque los registros de `admin_totp`
+   vienen cifrados con la llave de producción.
+2. Escriba su contraseña (**la de producción**: la copia también trajo las contraseñas de producción) y el
+   `codigo_inscripcion` de `config/entorno_admin.php` **de QA**.
+3. En la app autenticadora agregue la cuenta nueva con el nombre que sugiere el panel, que incluye el servidor (por
+   ejemplo *PG Management (localhost)*). La cuenta de producción no se toca y sigue sirviendo allá: no la borre.
+   Las cuentas inscritas antes de este cambio se llaman solo *PG Management*.
+4. Escriba el código de la cuenta nueva para confirmar.
+
+Si el panel dice que está bloqueado por intentos, borre los intentos fallidos (consulta de arriba, en la base de QA).
+Alternativa sin panel: `DELETE FROM admin_totp;` en la base de QA y cada developer se inscribe como la primera vez.
+
+En cada copia nueva hay que repetirlo, y en la app se agrega otra cuenta para QA: borre la de QA anterior (la que dice
+*localhost*), ya no sirve.
 
 ## Archivos
 

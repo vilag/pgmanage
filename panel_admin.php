@@ -101,8 +101,12 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                       </div>
 
                       <form class="tarjeta" id="pa_form_inscripcion" style="display: none;" autocomplete="off">
-                        <h4><i class="fa fa-mobile"></i> Configure su código de verificación</h4>
-                        <p class="pa_nota">Es la primera vez que entra. Además de su contraseña, el panel pedirá un código de 6 dígitos de una app autenticadora (Google Authenticator, Microsoft Authenticator, Authy...).</p>
+                        <h4 id="pa_ins_titulo"><i class="fa fa-mobile"></i> Configure su código de verificación</h4>
+                        <p class="pa_nota" id="pa_ins_nota">Es la primera vez que entra. Además de su contraseña, el panel pedirá un código de 6 dígitos de una app autenticadora (Google Authenticator, Microsoft Authenticator, Authy...).</p>
+                        <div class="pa_nota" id="pa_ins_reinscribir" style="display: none;">
+                          <p>Su código de verificación se configuró en <b>otro servidor</b> y la llave de este servidor no lo puede leer. Pasa, por ejemplo, al copiar la base de producción a QA. Su cuenta en producción no cambia.</p>
+                          <p>Configúrelo de nuevo: se agrega una cuenta nueva en su app, solo para este servidor.</p>
+                        </div>
                         <div class="form-group">
                           <label for="pa_ins_clave">Su contraseña</label>
                           <input type="password" class="form-control" id="pa_ins_clave" autocomplete="current-password" required>
@@ -124,6 +128,7 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                           <summary class="pa_nota" style="cursor: pointer;">Enlace otpauth (algunas apps permiten pegarlo)</summary>
                           <div class="pa_secreto" id="pa_uri" style="font-size: 11px; text-align: left;"></div>
                         </details>
+                        <p class="pa_nota">Si la app pide un nombre para la cuenta, escriba <b id="pa_conf_emisor"></b>: así la distingue de la de otros servidores (producción y QA usan códigos distintos).</p>
                         <p class="pa_nota">No comparta esta clave ni le tome captura. Desaparece al salir de esta pantalla.</p>
                         <div class="form-group">
                           <label for="pa_conf_codigo">Código de 6 dígitos que muestra la app</label>

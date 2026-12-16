@@ -135,8 +135,12 @@ try {
 				$r=array('ok'=>true, 'configurado'=>$entorno['ok'], 'motivo'=>$entorno['motivo'], 'inscrito'=>false, 'restante'=>0,
 					'minutos_inactivo'=>PanelAdmin::MINUTOS_INACTIVO);
 				if ($entorno['ok']) {
-					$r['inscrito']=$panel->totp_inscrito($idusuario);
-					$r['restante']=panel_restante($idusuario, false);
+					$totp=$panel->estado_totp($idusuario);
+					$r['inscrito']=$totp!='no';
+					//Inscrito con otra llave (base copiada de producción): se vuelve a configurar con el código de instalación
+					$r['reinscribir']=$totp=='ilegible';
+					$r['emisor']=PanelAdmin::emisor();
+					$r['restante']=$r['reinscribir'] ? 0 : panel_restante($idusuario, false);
 				} else {
 					//Valores al azar para copiar a config/entorno_admin.php (no se guardan en ningún lado)
 					$r['sugeridos']=PanelAdmin::valores_sugeridos();
@@ -147,6 +151,10 @@ try {
 			case 'autenticar':
 				//Un intento nuevo anula la verificación anterior: si falla, el panel queda cerrado en esta sesión
 				unset($_SESSION['panel_auth']);
+				//Inscrito con otra llave: no cuenta como intento fallido; el panel ofrece volver a configurarlo
+				if ($panel->estado_totp($idusuario)=='ilegible') {
+					panel_responder(array('ok'=>false, 'reinscribir'=>true, 'message'=>'Su código de verificación se configuró en otro servidor (por ejemplo, la base se copió de producción) y aquí no se puede leer. Vuelva a configurarlo con el código de instalación de este servidor.'));
+				}
 				$panel->autenticar($idusuario, panel_post('clave'), panel_post('codigo'));
 				panel_responder(panel_iniciar($idusuario));
 			break;
@@ -158,7 +166,7 @@ try {
 					'hasta'=>time()+PanelAdmin::MINUTOS_INSCRIPCION*60);
 				$base32=PanelAdmin::base32_codificar($secreto);
 				$ctx=$accesos->contexto_menu($idusuario);
-				panel_responder(array('ok'=>true, 'secreto'=>trim(chunk_split($base32, 4, ' ')),
+				panel_responder(array('ok'=>true, 'secreto'=>trim(chunk_split($base32, 4, ' ')), 'emisor'=>PanelAdmin::emisor(),
 					'uri'=>PanelAdmin::uri_otpauth($base32, $ctx['login'] ? $ctx['login'] : 'u'.$idusuario)));
 			break;
 

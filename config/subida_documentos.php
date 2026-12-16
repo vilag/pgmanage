@@ -146,7 +146,9 @@ if (!function_exists('subida_guardar'))
 			return array('ok'=>false, 'message'=>'No existe la carpeta de documentos del servidor.');
 		}
 		$directorio=$base_files.DIRECTORY_SEPARATOR.$carpeta;
-		if (!is_dir($directorio) && !@mkdir($directorio, 0755, true)) {
+		//La captura anterior sube varios documentos a la vez, cada uno en su petición: si otra creó la carpeta entre la
+		//revisión y el mkdir, este falla pero la carpeta ya existe
+		if (!is_dir($directorio) && !@mkdir($directorio, 0755, true) && !is_dir($directorio)) {
 			return array('ok'=>false, 'message'=>'No se pudo crear la carpeta del pedido en el servidor.');
 		}
 

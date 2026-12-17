@@ -72,6 +72,39 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                     .pa_tbl_uso td, .pa_tbl_uso th { font-size: 12px; white-space: nowrap; }
                     .pa_tbl_uso th { white-space: normal; vertical-align: bottom !important; }
                     .pa_tbl_uso .num { text-align: right; font-variant-numeric: tabular-nums; }
+                    /* Monitor BD */
+                    .pm_filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+                    .pm_filtros .btn-group .btn.active { background-color: #2A3F54; border-color: #2A3F54; color: #fff; }
+                    .pm_auto { margin: 0; font-weight: normal; color: #73879C; font-size: 12.5px; }
+                    .pm_caja { border: 1px solid #e5e5e5; border-radius: 6px; padding: 10px 12px 6px; margin-bottom: 12px; background-color: #fff; }
+                    .pm_titulo { color: #2A3F54; font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+                    .pm_leyenda { display: flex; gap: 14px; color: #666; font-size: 12px; margin-bottom: 4px; }
+                    .pm_llave { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+                    .pm_grafica { position: relative; width: 100%; }
+                    .pm_grafica svg { display: block; width: 100%; overflow: visible; }
+                    .pm_grafica text { font-size: 11px; fill: #666; font-variant-numeric: tabular-nums; }
+                    .pm_tooltip { position: fixed; z-index: 2000; pointer-events: none; background-color: #fff; border: 1px solid rgba(11,11,11,0.12); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.12); padding: 8px 10px; font-size: 12px; color: #191919; min-width: 170px; }
+                    .pm_tooltip .t { color: #666; margin-bottom: 4px; }
+                    .pm_tooltip .f { display: flex; justify-content: space-between; gap: 14px; }
+                    .pm_tooltip .f b { font-variant-numeric: tabular-nums; }
+                    .pm_h { color: #2A3F54; font-size: 15px; margin: 22px 0 4px; }
+                    .pm_tabla { overflow-x: auto; max-height: 520px; overflow-y: auto; }
+                    .pm_tabla table { margin-bottom: 0; }
+                    .pm_tabla th { position: sticky; top: 0; background-color: #F7F9FA; font-size: 12px; white-space: nowrap; }
+                    .pm_tabla th.ordenable { cursor: pointer; user-select: none; }
+                    .pm_tabla th.orden::after { content: " \25BC"; font-size: 9px; }
+                    .pm_tabla td { font-size: 12px; vertical-align: top !important; }
+                    .pm_tabla .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+                    .pm_tabla .huella { font-family: monospace; font-size: 11.5px; max-width: 520px; word-break: break-word; color: #333; }
+                    .pm_op { display: inline-block; background-color: #EEF2F5; color: #2A3F54; border-radius: 3px; padding: 0 5px; margin-left: 4px; font-size: 11px; }
+                    .pm_barra { display: inline-block; height: 6px; border-radius: 3px; background-color: #257de0; vertical-align: middle; margin-left: 6px; }
+                    .pm_senal { display: inline-block; font-size: 11px; border-radius: 3px; padding: 0 5px; margin: 1px 3px 1px 0; white-space: nowrap; }
+                    .pm_senal.alerta { background-color: #FDECEC; color: #A32020; }
+                    .pm_senal.aviso { background-color: #FFF4DC; color: #7A5200; }
+                    .pm_senal.info { background-color: #EEF2F5; color: #2A3F54; }
+                    #pm_kpis { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
+                    .pa_kpi.critico { background-color: #FDECEC; }
+                    .pa_kpi.critico .pa_kpi_val { color: #A32020; }
                   </style>
 
                   <div class="x_title">
@@ -170,6 +203,7 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_login" role="tab"><i class="fa fa-key"></i> Login y sesiones</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_pedidos" role="tab"><i class="fa fa-file-text-o"></i> Pedidos</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_flujos" role="tab"><i class="fa fa-sitemap"></i> Flujos</a></li>
+                        <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_monitor_bd" role="tab" id="pa_ver_monitor"><i class="fa fa-area-chart"></i> Monitor BD</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_bitacora" role="tab" id="pa_ver_bitacora"><i class="fa fa-history"></i> Bitácora</a></li>
                       </ul>
 
@@ -205,6 +239,65 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                             <button type="submit" class="btn btn-dark"><i class="fa fa-save"></i> Guardar ajustes de Flujos</button>
                           </div>
                         </form>
+
+                        <!-- Monitor BD: conexiones y consultas por módulo (config/monitor_bd.php, modelos/MonitorBD.php) -->
+                        <div class="tab-pane fade" id="pa_tab_monitor_bd" role="tabpanel">
+                          <div class="pm_filtros">
+                            <div class="btn-group btn-group-sm" role="group" id="pm_periodos" aria-label="Periodo">
+                              <button type="button" class="btn btn-outline-secondary active" data-periodo="1h">Última hora</button>
+                              <button type="button" class="btn btn-outline-secondary" data-periodo="6h">6 horas</button>
+                              <button type="button" class="btn btn-outline-secondary" data-periodo="24h">24 horas</button>
+                              <button type="button" class="btn btn-outline-secondary" data-periodo="7d">7 días</button>
+                            </div>
+                            <button type="button" class="btn btn-secondary btn-sm" id="pm_actualizar"><i class="fa fa-refresh"></i> Actualizar</button>
+                            <label class="pm_auto"><input type="checkbox" id="pm_auto"> Actualizar cada minuto</label>
+                            <span class="pa_nota" id="pm_rango"></span>
+                          </div>
+                          <div id="pm_aviso"></div>
+                          <div class="pa_uso_kpis" id="pm_kpis"></div>
+
+                          <div class="pm_caja">
+                            <div class="pm_titulo">Conexiones a la base <span class="pa_nota" id="pm_sub_conexiones"></span></div>
+                            <div class="pm_leyenda">
+                              <span><i class="pm_llave" style="background-color: #257de0;"></i> Abiertas</span>
+                              <span><i class="pm_llave" style="background-color: #dc3c3d;"></i> <i class="fa fa-exclamation-triangle" style="color: #dc3c3d;"></i> Fallidas</span>
+                            </div>
+                            <div class="pm_grafica" id="pm_g_conexiones"></div>
+                          </div>
+                          <div class="pm_caja">
+                            <div class="pm_titulo">Conexiones abiertas al mismo tiempo <span class="pa_nota" id="pm_sub_pico"></span></div>
+                            <div class="pm_grafica" id="pm_g_pico"></div>
+                          </div>
+                          <div class="pm_caja">
+                            <div class="pm_titulo">Tiempo esperando a la base <span class="pa_nota">segundos sumados de todas las consultas, por intervalo</span></div>
+                            <div class="pm_grafica" id="pm_g_tiempo"></div>
+                          </div>
+                          <details class="pa_uso_detalle" id="pm_tabla_serie"><summary>Ver las gráficas como tabla</summary></details>
+
+                          <h4 class="pm_h">Módulos que más cargan a la base</h4>
+                          <p class="pa_nota">Ordenado por tiempo esperando a la base. Clic en un encabezado para ordenar por esa columna. <i>Automáticas</i>: peticiones que una pantalla repite sola (notificaciones, chat).</p>
+                          <div class="pm_tabla" id="pm_modulos"></div>
+
+                          <h4 class="pm_h">Consultas que más pesan</h4>
+                          <p class="pa_nota">Huella: el SQL sin valores (cada <b>?</b> es un dato). Solo se guardan, por petición, las 3 que más tardan, las lentas y las que se repiten 10 veces o más.</p>
+                          <div class="pm_tabla" id="pm_consultas"></div>
+
+                          <h4 class="pm_h">Usuarios que más consultas generan</h4>
+                          <div class="pm_tabla" id="pm_usuarios"></div>
+
+                          <h4 class="pm_h">En vivo <small class="pa_nota">conexiones abiertas ahora del usuario de la base</small></h4>
+                          <div class="pm_filtros">
+                            <button type="button" class="btn btn-secondary btn-sm" id="pm_vivo_ver"><i class="fa fa-plug"></i> Ver conexiones abiertas</button>
+                            <label class="pm_auto"><input type="checkbox" id="pm_vivo_auto"> Cada 15 segundos</label>
+                            <span class="pa_nota" id="pm_vivo_hora"></span>
+                          </div>
+                          <div id="pm_vivo"></div>
+
+                          <h4 class="pm_h">Ajustes del monitor</h4>
+                          <p class="pa_nota" id="pm_carpeta"></p>
+                          <form class="pa_seccion" id="pa_tab_monitor" data-seccion="monitor"></form>
+                          <div class="pm_tooltip" id="pm_tooltip" role="status" style="display: none;"></div>
+                        </div>
 
                         <div class="tab-pane fade" id="pa_tab_bitacora" role="tabpanel">
                           <p class="pa_nota">Accesos al panel, intentos fallidos y cada cambio con su valor anterior y nuevo. Solo se agregan registros: nadie puede editarlos ni borrarlos desde el sistema. Horas de Guadalajara.</p>

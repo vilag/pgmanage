@@ -173,6 +173,10 @@ if (!function_exists('politicas_aplicar'))
 				}
 			}
 			$idusuario=(session_status()==PHP_SESSION_ACTIVE && isset($_SESSION['idusuario'])) ? (int)$_SESSION['idusuario'] : 0;
+			//Monitor BD: muchas peticiones no tienen la sesión abierta al terminar; el usuario se anota aquí
+			if ($idusuario>0 && isset($GLOBALS['monitor_bd'])) {
+				$GLOBALS['monitor_bd']['usuario']=$idusuario;
+			}
 
 			//Inactividad. Una sesión sin marca (iniciada antes de existir esta regla) empieza a contar ahora.
 			if ($idusuario>0) {

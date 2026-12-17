@@ -13,6 +13,7 @@ Se abre desde el menú *Panel de administración* o el enlace *Panel* de la barr
 | Mantenimiento | Modo mantenimiento y el mensaje que ven los usuarios |
 | Login y sesiones | Intentos fallidos antes de bloquear, minutos de bloqueo, cierre de sesión por inactividad |
 | Flujos | Ajustes de captura del módulo Flujos (antes estaban en `flujos.php`) |
+| Monitor BD | Conexiones a la base, consultas y módulos que más cargan; ver [monitor_bd.md](monitor_bd.md) |
 | Bitácora | Accesos, intentos fallidos y cada cambio con su valor anterior y nuevo |
 
 ## Instalación (una vez por servidor)
@@ -168,6 +169,7 @@ En cada copia nueva hay que repetirlo, y en la app se agrega otra cuenta para QA
 | `config/sesiones_presencia.php`, `ajax/sesiones_estado.php` | Sesiones activas para la columna *Sesión* de Usuarios |
 | `config/entorno_admin.ejemplo.php` | Plantilla de `config/entorno_admin.php` |
 | `sql/2026_12_04_panel_admin.sql` | Tablas y valores iniciales |
+| `config/monitor_bd.php`, `modelos/MonitorBD.php` | Monitor BD (ver [monitor_bd.md](monitor_bd.md)) |
 | `config/zona_horaria.php`, `sql/2026_12_08_hora_local.sql` | Hora local de México en PHP y MySQL; corrección única de lo guardado en UTC |
 
 Para agregar un ajuste nuevo: definirlo en `ajustes_definiciones()` (`config/ajustes_sistema.php`) con su sección, y

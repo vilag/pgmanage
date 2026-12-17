@@ -121,7 +121,9 @@ $panel=new PanelAdmin();
 $sin_verificacion=array('estado', 'autenticar', 'iniciar_inscripcion', 'confirmar_inscripcion');
 if (!in_array($op, $sin_verificacion))
 {
-	$GLOBALS['panel_minutos']=panel_restante($idusuario, true);
+	//Las actualizaciones automáticas del Monitor BD no cuentan como actividad: el panel se cierra igual si nadie lo usa
+	$automatica=in_array($op, array('monitor_resumen', 'monitor_vivo')) && panel_post('auto')==='1';
+	$GLOBALS['panel_minutos']=panel_restante($idusuario, !$automatica);
 	if ($GLOBALS['panel_minutos']==0) {
 		unset($GLOBALS['panel_minutos']);
 		panel_responder(array('ok'=>false, 'verificar'=>true, 'message'=>'Vuelva a verificar su identidad para continuar.'), 401);
@@ -227,6 +229,21 @@ try {
 				require_once "../modelos/PedidoCapturaUso.php";
 				$uso=new PedidoCapturaUso();
 				panel_responder(array('ok'=>true)+$uso->resumen());
+			break;
+
+			case 'monitor_resumen':
+				//Conexiones, consultas y módulos del periodo, de los archivos del monitor (no consulta la base, salvo
+				//los nombres de los usuarios)
+				require_once "../modelos/MonitorBD.php";
+				$monitor=new MonitorBD();
+				panel_responder(array('ok'=>true)+$monitor->resumen(panel_post('periodo')));
+			break;
+
+			case 'monitor_vivo':
+				//Conexiones abiertas ahora del usuario de la base (SHOW PROCESSLIST) y sus límites
+				require_once "../modelos/MonitorBD.php";
+				$monitor=new MonitorBD();
+				panel_responder(array('ok'=>true)+$monitor->vivo());
 			break;
 
 			case 'cerrar':

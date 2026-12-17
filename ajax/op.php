@@ -2240,7 +2240,7 @@ switch ($_GET["op"]) {
 									(SELECT IFNULL(medida,'') FROM pg_detalle_pedidos WHERE idpg_detalle_pedidos=pd.iddetalle_pedido) as medida,
 									(SELECT IFNULL(color,'') FROM pg_detalle_pedidos WHERE idpg_detalle_pedidos=pd.iddetalle_pedido) as color
 									FROM pg_detped pd WHERE pd.idpg_detped='$idpg_detped'";
-			$result9 = mysqli_query($conn, $sql9);
+			$result9 = $conn->query($sql9);
 			$row = mysqli_fetch_assoc($result9);
 			//$idpg_detped = $row['idpg_detped'];
 			$no_control = $row['no_control'];
@@ -2374,7 +2374,7 @@ switch ($_GET["op"]) {
 									(SELECT IFNULL(medida,'') FROM pg_detalle_pedidos WHERE idpg_detalle_pedidos=pd.iddetalle_pedido) as medida,
 									(SELECT IFNULL(color,'') FROM pg_detalle_pedidos WHERE idpg_detalle_pedidos=pd.iddetalle_pedido) as color
 									FROM pg_detped pd WHERE pd.idpg_detped='$idpg_detped'";
-			$result9 = mysqli_query($conn, $sql9);
+			$result9 = $conn->query($sql9);
 			$row = mysqli_fetch_assoc($result9);
 
 			$no_control = $row['no_control'];

@@ -2185,7 +2185,7 @@ switch ($_GET["op"]) {
 
 
 			$sql_pre = "SELECT estatus FROM presalida WHERE idpresalida='$idpresalida'";
-			$result_pre = mysqli_query($conn, $sql_pre);
+			$result_pre = $conn->query($sql_pre);
 			$row = mysqli_fetch_assoc($result_pre);
 
 			$estatus = $row['estatus'];
@@ -2203,7 +2203,7 @@ switch ($_GET["op"]) {
 				$result = $conn->query($sql3);
 
 				$sql_upd_detped = "SELECT idpg_detped FROM vale_salida WHERE idvale_salida='$identrega'";
-				$result_upd_detped = mysqli_query($conn, $sql_upd_detped);
+				$result_upd_detped = $conn->query($sql_upd_detped);
 				$row = mysqli_fetch_assoc($result_upd_detped);
 
 				$idpg_detped = $row['idpg_detped'];

@@ -40,6 +40,16 @@ if (!function_exists('ajustes_definiciones'))
 			'pedido_nuevo_activo'=>array('tipo'=>'bool', 'defecto'=>0, 'seccion'=>'pedidos', 'critico'=>true,
 				'etiqueta'=>'Usar la captura nueva de pedidos para todos',
 				'ayuda'=>'Al dar clic en Pedidos > Nuevo, cada usuario ve un aviso de la nueva versión y elige entre la captura nueva (pedido_captura.php) y la anterior (sale_product.php). Inactivo: el enlace abre la anterior y solo los developers ven la nueva.'),
+			//Monitor BD (config/monitor_bd.php). Se leen con ajustes_copia(): antes de abrir la conexión, sin la base.
+			'monitor_activo'=>array('tipo'=>'bool', 'defecto'=>1, 'seccion'=>'monitor',
+				'etiqueta'=>'Medir conexiones y consultas',
+				'ayuda'=>'Cada petición que usa la base agrega una línea a un archivo temporal al terminar, sin usar la base. Apagado no mide nada.'),
+			'monitor_lenta_ms'=>array('tipo'=>'entero', 'defecto'=>500, 'min'=>50, 'max'=>60000, 'seccion'=>'monitor',
+				'etiqueta'=>'Consulta lenta a partir de (milisegundos)',
+				'ayuda'=>'Las consultas que tardan esto o más se cuentan como lentas y siempre se guarda su huella (el SQL sin valores).'),
+			'monitor_dias'=>array('tipo'=>'entero', 'defecto'=>7, 'min'=>1, 'max'=>30, 'seccion'=>'monitor',
+				'etiqueta'=>'Días que se conservan los datos',
+				'ayuda'=>'Los archivos más viejos se borran solos, una vez por hora.'),
 		);
 	}
 
@@ -131,6 +141,26 @@ if (!function_exists('ajustes_definiciones'))
 			return false;
 		}
 		return true;
+	}
+
+	//Ajustes de la copia en archivo, ya con su tipo, sin abrir la base y sin tocar lo que ajustes_sistema() guarda en
+	//memoria (así no le impide renovar la copia). Lo usa config/monitor_bd.php, que corre antes de abrir la conexión.
+	//Sin copia: valores por defecto.
+	function ajustes_copia()
+	{
+		static $resultado=null;
+		if ($resultado===null) {
+			$archivo=ajustes_carpeta().'/ajustes.json';
+			$copia=is_file($archivo) ? json_decode((string)@file_get_contents($archivo), true) : null;
+			if (!is_array($copia)) {
+				$copia=array();
+			}
+			$resultado=array();
+			foreach (ajustes_definiciones() as $clave => $d) {
+				$resultado[$clave]=ajustes_normalizar($clave, isset($copia[$clave]) ? $copia[$clave] : null);
+			}
+		}
+		return $resultado;
 	}
 
 	//Ajustes vigentes, ya con su tipo. $con_base=false: nunca abre conexión (si no hay copia, valores por defecto).

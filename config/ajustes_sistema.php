@@ -50,6 +50,22 @@ if (!function_exists('ajustes_definiciones'))
 			'monitor_dias'=>array('tipo'=>'entero', 'defecto'=>7, 'min'=>1, 'max'=>30, 'seccion'=>'monitor',
 				'etiqueta'=>'Días que se conservan los datos',
 				'ayuda'=>'Los archivos más viejos se borran solos, una vez por hora.'),
+			//Registro de errores (config/errores_registro.php). También se leen con ajustes_copia(), sin la base.
+			'errores_activo'=>array('tipo'=>'bool', 'defecto'=>1, 'seccion'=>'errores',
+				'etiqueta'=>'Registrar los errores del sistema',
+				'ayuda'=>'Errores y advertencias de PHP, errores fatales, respuestas 5xx y excepciones anotadas. Se guardan en archivos, sin usar la base. Apagado no registra nada.'),
+			'errores_navegador'=>array('tipo'=>'bool', 'defecto'=>1, 'seccion'=>'errores',
+				'etiqueta'=>'Registrar también los errores del navegador',
+				'ayuda'=>'Errores de JavaScript, scripts que no cargaron y peticiones que fallaron o trajeron un error de PHP (lo que el usuario vio fallar).'),
+			'errores_rastro'=>array('tipo'=>'bool', 'defecto'=>1, 'seccion'=>'errores',
+				'etiqueta'=>'Guardar la ruta del usuario',
+				'ayuda'=>'Con cada error se guardan las últimas peticiones de su sesión y, del navegador, vistas, clics, ventanas y listas que usó. No guarda lo que escribe ni contraseñas.'),
+			'errores_avisos'=>array('tipo'=>'bool', 'defecto'=>0, 'seccion'=>'errores',
+				'etiqueta'=>'Incluir avisos de PHP (Notice y Deprecated)',
+				'ayuda'=>'El código anterior genera muchos (variables sin definir, funciones obsoletas). Actívelo solo un rato para revisarlos.'),
+			'errores_dias'=>array('tipo'=>'entero', 'defecto'=>30, 'min'=>1, 'max'=>90, 'seccion'=>'errores',
+				'etiqueta'=>'Días que se conservan los errores',
+				'ayuda'=>'Los archivos más viejos se borran solos, una vez por hora. La ruta de cada sesión se borra a los 2 días sin uso.'),
 		);
 	}
 

@@ -11,6 +11,9 @@
 require_once __DIR__."/config/seguridad.php";
 //Captura de flujos del módulo de developers (flujos.php): sin config/entorno_dev.php no hace nada
 require_once __DIR__."/config/flujos_captura.php";
+//Registro de errores (panel de administración, pestaña Errores): errores de PHP de la vista y ruta del usuario. Sin base.
+require_once __DIR__."/config/errores_registro.php";
+errores_iniciar();
 //Modo mantenimiento y cierre por inactividad (panel de administración). Antes de mostrar nada.
 //Lee los ajustes de una copia en archivo: no abre conexión a la base.
 require_once __DIR__."/config/politicas.php";
@@ -97,6 +100,9 @@ if ($usar_menu_nuevo) {
 
 //Después del header (dentro de <body>) y antes de los scripts de la página
 echo flujo_vista(!empty($ctx_menu['es_developer']));
+//Errores del navegador y ruta del usuario (scripts/errores_cliente.js). Antes de los scripts de la página, para ver
+//sus errores y sus peticiones.
+echo errores_vista();
 
 //Chat de soporte (botón flotante): los usuarios escriben a soporte; los developers ven la bandeja (soporte.php).
 //No consulta la base al cargar: el script pregunta por mensajes nuevos a ajax/soporte_estado.php (sin base).

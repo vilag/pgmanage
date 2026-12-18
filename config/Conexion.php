@@ -4,6 +4,10 @@ require_once "global.php";
 require_once __DIR__."/zona_horaria.php";
 //Captura de flujos del módulo de developers: sin config/entorno_dev.php no hace nada
 require_once __DIR__."/flujos_captura.php";
+//Registro de errores del panel de administración (pestaña Errores): antes de conectar, para anotar también las fallas
+//de conexión. Sin la base.
+require_once __DIR__."/errores_registro.php";
+errores_iniciar();
 //Monitor BD del panel de administración: mide la conexión y las consultas sin usar la base. Apagado, la conexión es
 //un mysqli normal.
 require_once __DIR__."/monitor_bd.php";

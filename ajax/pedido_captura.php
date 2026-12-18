@@ -174,6 +174,9 @@ try {
 	captura_responder(array('ok'=>false, 'message'=>$e->getMessage()));
 } catch (Throwable $e) {
 	error_log('pedido_captura '.$op.' usuario '.(int)$_SESSION['idusuario'].': '.$e->getMessage().' en '.$e->getFile().':'.$e->getLine());
+	if (function_exists('errores_excepcion')) {
+		errores_excepcion($e, 'pedido_captura '.$op);
+	}
 	captura_responder(array('ok'=>false, 'message'=>$op=='guardar'
 		? 'No se pudo guardar el pedido y no se guardó nada. Intente de nuevo; si se repite, avise a soporte.'
 		: 'Ocurrió un error. Intente de nuevo; si se repite, avise a soporte.'), 500);

@@ -177,8 +177,9 @@
   function bloquear(mensaje) {
     clearInterval(reloj);
     datos = null;
-    ["pa_tab_soporte", "pa_tab_mantenimiento", "pa_tab_login", "pa_tab_pedidos", "pa_tab_monitor"].forEach(function (id) { el(id).innerHTML = ""; });
+    ["pa_tab_soporte", "pa_tab_mantenimiento", "pa_tab_login", "pa_tab_pedidos", "pa_tab_monitor", "pa_tab_errores"].forEach(function (id) { el(id).innerHTML = ""; });
     limpiarMonitor();
+    if (window.panelErrores) window.panelErrores.limpiar();
     el("pa_tab_flujos").reset();
     el("pa_tbl_bitacora").innerHTML = "";
     el("pa_menu_estado").textContent = "";
@@ -198,9 +199,10 @@
       el("pa_verificacion").style.display = "none";
       el("pa_contenido").style.display = "";
       pintarMenu();
-      ["soporte", "mantenimiento", "login", "pedidos", "monitor"].forEach(pintarSeccion);
+      ["soporte", "mantenimiento", "login", "pedidos", "monitor", "errores"].forEach(pintarSeccion);
       pintarFlujos();
       contar(r.restante);
+      if (window.panelErrores) window.panelErrores.alEntrar();
     });
   }
 
@@ -423,7 +425,7 @@
   }
 
   //Guardar una sección: solo los campos que cambiaron, todos juntos (o todos o ninguno)
-  ["soporte", "mantenimiento", "login", "pedidos", "monitor"].forEach(function (seccion) {
+  ["soporte", "mantenimiento", "login", "pedidos", "monitor", "errores"].forEach(function (seccion) {
     el("pa_tab_" + seccion).addEventListener("submit", function (e) {
       e.preventDefault();
       var form = this;
@@ -1077,6 +1079,9 @@
   el("pa_cerrar").addEventListener("click", function () {
     peticion("cerrar").then(function () { bloquear("Panel cerrado."); });
   });
+
+  //Para las pestañas que viven en su propio script (scripts/panel_errores.js)
+  window.panelAdmin = { peticion: peticion, renovar: renovar, crear: crear, tabla: tabla, fmt: fmt, senal: senal, nombreModulo: nombreModulo };
 
   iniciar();
 })();

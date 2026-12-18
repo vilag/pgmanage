@@ -105,6 +105,38 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                     #pm_kpis { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
                     .pa_kpi.critico { background-color: #FDECEC; }
                     .pa_kpi.critico .pa_kpi_val { color: #A32020; }
+                    /* Errores */
+                    .pe_select { width: auto; display: inline-block; }
+                    .pe_buscar { width: 220px; display: inline-block; }
+                    .pe_fila { cursor: pointer; }
+                    .pe_fila:focus { outline: 2px solid #257de0; outline-offset: -2px; }
+                    .pe_msg { font-family: monospace; font-size: 11.5px; max-width: 560px; word-break: break-word; color: #222; }
+                    .pe_donde { color: #73879C; font-size: 11.5px; word-break: break-all; }
+                    .pe_estado { display: inline-block; font-size: 11px; border-radius: 10px; padding: 0 7px; white-space: nowrap; }
+                    .pe_estado.nuevo { background-color: #FDECEC; color: #A32020; }
+                    .pe_estado.reaparecio { background-color: #A32020; color: #fff; }
+                    .pe_estado.resuelto { background-color: #E6F4EA; color: #1E6B34; }
+                    .pe_estado.ignorado { background-color: #EEF2F5; color: #555; }
+                    .pe_cabeza { border: 1px solid #e5e5e5; border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; background-color: #fff; }
+                    .pe_cabeza .pe_msg { font-size: 13px; max-width: none; margin: 6px 0; white-space: pre-wrap; }
+                    .pe_acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+                    .pe_vez { border: 1px solid #e5e5e5; border-radius: 6px; margin-bottom: 8px; background-color: #fff; }
+                    .pe_vez > summary { cursor: pointer; padding: 8px 12px; font-size: 12.5px; color: #2A3F54; }
+                    .pe_vez > summary b { font-variant-numeric: tabular-nums; }
+                    .pe_vez_cuerpo { padding: 4px 12px 12px; }
+                    .pe_sub { color: #2A3F54; font-weight: 600; font-size: 12.5px; margin: 10px 0 4px; }
+                    .pe_datos { font-size: 12px; margin: 0; }
+                    .pe_datos dt { color: #73879C; font-weight: normal; float: left; clear: left; width: 120px; }
+                    .pe_datos dd { margin-left: 128px; word-break: break-word; margin-bottom: 2px; }
+                    .pe_pre { font-family: monospace; font-size: 11.5px; background-color: #F7F9FA; border-radius: 4px; padding: 8px 10px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow-y: auto; margin: 0; }
+                    .pe_ruta { width: 100%; font-size: 12px; border-collapse: collapse; }
+                    .pe_ruta td { padding: 3px 6px; vertical-align: top; border-bottom: 1px solid #f0f0f0; }
+                    .pe_ruta .hora { font-variant-numeric: tabular-nums; color: #73879C; white-space: nowrap; width: 1%; }
+                    .pe_ruta .orig { white-space: nowrap; width: 1%; color: #73879C; }
+                    .pe_ruta .txt { word-break: break-word; }
+                    .pe_ruta .extra { color: #73879C; font-size: 11px; }
+                    .pe_ruta tr.falla td { background-color: #FDECEC; }
+                    .pe_ruta tr.actual td { background-color: #FFF4DC; font-weight: 600; }
                   </style>
 
                   <div class="x_title">
@@ -204,6 +236,7 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_pedidos" role="tab"><i class="fa fa-file-text-o"></i> Pedidos</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_flujos" role="tab"><i class="fa fa-sitemap"></i> Flujos</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_monitor_bd" role="tab" id="pa_ver_monitor"><i class="fa fa-area-chart"></i> Monitor BD</a></li>
+                        <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_errores_vista" role="tab" id="pa_ver_errores"><i class="fa fa-bug"></i> Errores</a></li>
                         <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#pa_tab_bitacora" role="tab" id="pa_ver_bitacora"><i class="fa fa-history"></i> Bitácora</a></li>
                       </ul>
 
@@ -299,6 +332,42 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                           <div class="pm_tooltip" id="pm_tooltip" role="status" style="display: none;"></div>
                         </div>
 
+                        <!-- Errores: registro de errores de todo el sistema con la ruta del usuario (config/errores_registro.php,
+                             modelos/ErroresSistema.php, scripts/panel_errores.js) -->
+                        <div class="tab-pane fade" id="pa_tab_errores_vista" role="tabpanel">
+                          <div class="pm_filtros">
+                            <div class="btn-group btn-group-sm" role="group" id="pe_periodos" aria-label="Periodo">
+                              <button type="button" class="btn btn-outline-secondary" data-periodo="24h">24 horas</button>
+                              <button type="button" class="btn btn-outline-secondary active" data-periodo="7d">7 días</button>
+                              <button type="button" class="btn btn-outline-secondary" data-periodo="30d">30 días</button>
+                              <button type="button" class="btn btn-outline-secondary" data-periodo="90d">90 días</button>
+                            </div>
+                            <select class="form-control form-control-sm pe_select" id="pe_estado" aria-label="Estado">
+                              <option value="pendientes">Pendientes</option>
+                              <option value="todos">Todos</option>
+                              <option value="resuelto">Resueltos</option>
+                              <option value="ignorado">Ignorados</option>
+                            </select>
+                            <select class="form-control form-control-sm pe_select" id="pe_origen" aria-label="Origen">
+                              <option value="todos">Servidor y navegador</option>
+                              <option value="servidor">Solo servidor</option>
+                              <option value="navegador">Solo navegador</option>
+                            </select>
+                            <label class="pm_auto"><input type="checkbox" id="pe_sin_avisos" checked> Sin avisos</label>
+                            <input type="search" class="form-control form-control-sm pe_buscar" id="pe_texto" maxlength="100" placeholder="Buscar en mensaje o archivo" aria-label="Buscar">
+                            <button type="button" class="btn btn-secondary btn-sm" id="pe_actualizar"><i class="fa fa-refresh"></i> Actualizar</button>
+                            <span class="pa_nota" id="pe_hora"></span>
+                          </div>
+                          <div id="pe_aviso"></div>
+                          <div class="pa_uso_kpis" id="pe_kpis"></div>
+                          <div id="pe_lista"></div>
+                          <div id="pe_detalle" style="display: none;"></div>
+
+                          <h4 class="pm_h">Ajustes del registro</h4>
+                          <p class="pa_nota" id="pe_carpeta"></p>
+                          <form class="pa_seccion" id="pa_tab_errores" data-seccion="errores"></form>
+                        </div>
+
                         <div class="tab-pane fade" id="pa_tab_bitacora" role="tabpanel">
                           <p class="pa_nota">Accesos al panel, intentos fallidos y cada cambio con su valor anterior y nuevo. Solo se agregan registros: nadie puede editarlos ni borrarlos desde el sistema. Horas de Guadalajara.</p>
                           <div style="overflow-x: auto;"><table class="table table-sm" id="pa_tbl_bitacora"></table></div>
@@ -333,6 +402,7 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
 
     <!-- Custom Theme Scripts -->
     <script type="text/javascript" src="scripts/panel_admin.js?v=<?php echo (int)@filemtime(__DIR__.'/scripts/panel_admin.js'); ?>"></script>
+    <script type="text/javascript" src="scripts/panel_errores.js?v=<?php echo (int)@filemtime(__DIR__.'/scripts/panel_errores.js'); ?>"></script>
     <script src="build/js/custom.min.js"></script>
 
   </body>

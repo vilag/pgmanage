@@ -55,6 +55,9 @@ Class PedidoCapturaUso
 			return true;
 		} catch (Throwable $e) {
 			error_log('pedido_captura_uso: '.$e->getMessage());
+			if (function_exists('errores_excepcion')) {
+				errores_excepcion($e, 'uso de la captura de pedidos');
+			}
 			return false;
 		}
 	}

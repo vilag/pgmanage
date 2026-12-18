@@ -166,6 +166,11 @@
         try { r = JSON.parse(x.responseText); } catch (e) { r = null; }
         if (!r || typeof r !== "object") {
           r = { ok: false, message: "El servidor respondió con un error (" + x.status + "). Intente de nuevo." };
+          //Registro de errores (panel, pestaña Errores): lo que llegó en lugar del JSON
+          if (window.pgErrores) {
+            window.pgErrores.registrar({ tipo: "ajax", mensaje: "Respuesta no válida de ajax/pedido_captura.php?op=" + op + " (" + x.status + ")",
+              fuente: "ajax/pedido_captura.php?op=" + op, estado: x.status, detalle: String(x.responseText || "(vacía)").slice(0, 1500) });
+          }
         }
         resolve(r);
       };

@@ -246,6 +246,28 @@ try {
 				panel_responder(array('ok'=>true)+$monitor->vivo());
 			break;
 
+			case 'errores_resumen':
+				//Errores del periodo agrupados (modelos/ErroresSistema.php): lee los archivos del registro, sin la base
+				require_once "../modelos/ErroresSistema.php";
+				$errores=new ErroresSistema();
+				panel_responder(array('ok'=>true)+$errores->resumen(panel_post('periodo'), array(
+					'estado'=>panel_post('estado'), 'origen'=>panel_post('origen'), 'sin_avisos'=>panel_post('sin_avisos')==='1',
+					'texto'=>substr(panel_post('texto'), 0, 100))));
+			break;
+
+			case 'errores_detalle':
+				//Las últimas veces de un error con su ruta; la base solo para los nombres de los usuarios
+				require_once "../modelos/ErroresSistema.php";
+				$errores=new ErroresSistema();
+				panel_responder(array('ok'=>true)+$errores->detalle(panel_post('firma'), panel_post('periodo')));
+			break;
+
+			case 'errores_estado':
+				require_once "../modelos/ErroresSistema.php";
+				$errores=new ErroresSistema();
+				panel_responder(array('ok'=>true, 'marca'=>$errores->cambiar_estado(panel_post('firma'), panel_post('estado'), $idusuario)));
+			break;
+
 			case 'cerrar':
 				unset($_SESSION['panel_auth'], $GLOBALS['panel_minutos']);
 				$panel->bitacora($idusuario, 'cerrar');
@@ -259,6 +281,9 @@ try {
 	panel_responder(array('ok'=>false, 'message'=>$e->getMessage()));
 } catch (Throwable $e) {
 	error_log('panel_admin ['.$op.']: '.$e->getMessage());
+	if (function_exists('errores_excepcion')) {
+		errores_excepcion($e, 'panel_admin '.$op);
+	}
 	$falta_tabla=stripos($e->getMessage(), "doesn't exist")!==false;
 	panel_responder(array('ok'=>false, 'message'=>$falta_tabla
 		? 'Faltan tablas del panel: ejecute sql/2026_12_04_panel_admin.sql.'

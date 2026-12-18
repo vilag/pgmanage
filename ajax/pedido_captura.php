@@ -7,7 +7,7 @@
 // - El usuario y su lugar se leen de la base, nunca del navegador.
 // - Los errores internos no se muestran: se registran en el log del servidor.
 //
-//Operaciones: iniciar, catalogo, clientes, cliente, historial, practica, guardar.
+//Operaciones: iniciar, catalogo, clientes, cliente, historial, practica, guardar, comentario.
 session_start();
 require_once "../modelos/PedidoCaptura.php";
 require_once "../config/seguridad.php";
@@ -165,6 +165,36 @@ try {
 			$uso=new PedidoCapturaUso();
 			$uso->registrar_pedido($r['idpedido'], $usuario['idusuario']);
 			captura_responder(array('ok'=>true)+$r);
+			break;
+
+		case 'comentario':
+			//Comentario o sugerencia desde la confirmación del pedido. El pedido solo se asocia si este usuario lo
+			//guardó en esta sesión; si no, se guarda el comentario sin pedido.
+			$texto=str_replace(array("\r\n", "\r", "\t"), array("\n", "\n", " "), captura_post('comentario'));
+			//La tabla es utf8 de 3 bytes: emojis y demás caracteres de 4 bytes se quitan; también los de control
+			$texto=preg_replace('/[\x{10000}-\x{10FFFF}]|[\x00-\x09\x0B-\x1F\x7F]/u', '', $texto);
+			$texto=trim((string)$texto);
+			if ($texto==='') {
+				captura_responder(array('ok'=>false, 'message'=>'Escriba su comentario antes de enviarlo.'));
+			}
+			if (mb_strlen($texto, 'UTF-8')>PedidoCaptura::COMENTARIO_MAX) {
+				captura_responder(array('ok'=>false, 'message'=>'El comentario es muy largo: hasta '.PedidoCaptura::COMENTARIO_MAX.' caracteres.'));
+			}
+			$idpedido=(int)captura_post('idpedido');
+			$hechos=isset($_SESSION['pedido_captura_hechos']) && is_array($_SESSION['pedido_captura_hechos']) ? $_SESSION['pedido_captura_hechos'] : array();
+			$propio=false;
+			foreach ($hechos as $h) {
+				if (is_array($h) && isset($h['idpedido']) && (int)$h['idpedido']===$idpedido) {
+					$propio=true;
+					break;
+				}
+			}
+			require_once "../modelos/PedidoCapturaUso.php";
+			$uso=new PedidoCapturaUso();
+			if (!$uso->registrar_comentario($usuario['idusuario'], $propio ? $idpedido : 0, $texto)) {
+				captura_responder(array('ok'=>false, 'message'=>'No se pudo enviar el comentario. Intente más tarde.'));
+			}
+			captura_responder(array('ok'=>true));
 			break;
 
 		default:

@@ -8,13 +8,14 @@ decide cuándo usar la nueva para todos, igual que con el menú nuevo.
 | `pedido_captura.php` | Vista: esqueleto, estilos y aviso de vista previa. |
 | `scripts/pedido_captura.js` | El asistente: pasos, búsqueda, borrador local, resumen, guardado y modo práctica. |
 | `scripts/pedido_captura_guia.js` | Guía paso a paso sobre el modo práctica (ver «Guía y modo práctica»). |
-| `ajax/pedido_captura.php` | Peticiones: `iniciar`, `catalogo`, `clientes`, `cliente`, `historial`, `practica`, `guardar`. |
+| `ajax/pedido_captura.php` | Peticiones: `iniciar`, `catalogo`, `clientes`, `cliente`, `historial`, `practica`, `guardar`, `comentario`. |
 | `modelos/PedidoCaptura.php` | Reglas, validación y el guardado en una sola transacción. |
 | `sql/2026_12_10_pedido_captura.sql` | Ajuste `pedido_nuevo_activo` (inactivo). |
 | `scripts/pedido_eleccion.js`, `css/pedido_eleccion.css` | Aviso de la nueva versión en Pedidos > Nuevo (ver «Aviso de la nueva versión»). |
 | `ajax/pedido_eleccion.php` | Registra lo que elige cada usuario en el aviso. |
 | `modelos/PedidoCapturaUso.php` | Elecciones, pedidos guardados con la nueva y el resumen del panel. |
 | `sql/2026_12_15_pedido_captura_uso.sql` | Tablas `pedido_captura_eleccion` y `pedido_captura_pedido`. |
+| `sql/2026_12_17_pedido_captura_comentario.sql` | Tabla `pedido_captura_comentario` (ver «Comentarios y sugerencias»). |
 
 ## Activación
 
@@ -64,6 +65,22 @@ y el detalle por usuario. No cuenta a los developers. Quien guardó con las dos 
 Los demás enlaces a `sale_product.php?pedido=N` no cambian; por ejemplo, los de notificaciones y listas. Esa vista
 sigue siendo la consulta del pedido.
 
+## Comentarios y sugerencias
+
+En la confirmación, después de guardar un pedido, hay un campo opcional **"¿Algo que podamos mejorar?"** para enviar
+comentarios o sugerencias sobre la captura.
+- Hasta 2000 caracteres (`PedidoCaptura::COMENTARIO_MAX` y `COMENTARIO_MAX` en el script). El servidor quita los
+  emojis y demás caracteres de 4 bytes (la tabla es `utf8`) y los de control.
+- Se envía con `op=comentario` (mismas reglas que las demás peticiones) a `pedido_captura_comentario`, con el usuario,
+  la fecha y el pedido recién guardado. El pedido solo se asocia si ese usuario lo guardó en su sesión
+  (`pedido_captura_hechos`); si no, queda `0`.
+- Al enviarlo muestra "¡Gracias!" y permite mandar otro. Si el usuario escribió algo y no lo envió, se le pregunta
+  antes de perderlo: con un `confirm` en Capturar otro pedido y con el aviso del navegador (`beforeunload`) al salir
+  de la página (Abrir el pedido, el menú, cerrar la pestaña).
+- Sin la tabla, el pedido se guarda igual y el campo avisa que no se pudo enviar el comentario.
+- **En el panel** (pestaña Pedidos, debajo del uso de las capturas, solo con el ajuste activo): los 200 más
+  recientes, con fecha, usuario, enlace al pedido y el texto. Sin la tabla pide el script.
+
 ## El proceso: antes y ahora
 
 ### Captura anterior (`sale_product.php` + `scripts/diseno.js` + `ajax/diseno.php`)
@@ -111,8 +128,8 @@ sigue siendo la consulta del pedido.
    - toma los precios del catálogo;
    - numera con un candado (`GET_LOCK`), así dos guardados al mismo tiempo no sacan el mismo número;
    - escribe todo **en una transacción**: o queda el pedido completo o no queda nada. Si algo falla, borra los archivos ya subidos.
-4. Al terminar muestra el No. de control y el No. de pedido, con **Abrir el pedido** (`list_pedidos.php?pedido=N`) y
-   **Capturar otro pedido**.
+4. Al terminar muestra el No. de control y el No. de pedido, con **Abrir el pedido** (`list_pedidos.php?pedido=N`),
+   **Capturar otro pedido** y el campo de comentarios (ver «Comentarios y sugerencias»).
 5. Si se pierde la respuesta y el usuario vuelve a guardar, no se crea un segundo pedido. Cada captura lleva una clave
    única, y el servidor recuerda en la sesión los últimos 20 pedidos guardados con su clave.
 
@@ -512,8 +529,9 @@ desde el 2026-12-05 (50495 y 50525) quedaron completas.
    ('pg_pedidos','pg_detalle_pedidos','clientes','clientes_detalle','dir_entregas','dir_entregas_esp',
     'dir_facturacion','dir_facturacion_esp','documentos','productos','productos_clasif');
    ```
-2. Ejecutar `sql/2026_12_10_pedido_captura.sql` y `sql/2026_12_15_pedido_captura_uso.sql`. El primero deja el ajuste
-   inactivo: nadie más que los developers ve la captura nueva. El segundo solo crea dos tablas vacías.
+2. Ejecutar `sql/2026_12_10_pedido_captura.sql`, `sql/2026_12_15_pedido_captura_uso.sql` y
+   `sql/2026_12_17_pedido_captura_comentario.sql`. El primero deja el ajuste inactivo: nadie más que los developers ve
+   la captura nueva. Los otros dos solo crean tablas vacías.
 3. Push a `main` y Deploy.
 4. Un developer captura desde **Pedidos > Nuevo** un pedido **real**, uno que de todos modos había que capturar, y
    revisa en la consulta:

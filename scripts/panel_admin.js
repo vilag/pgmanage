@@ -375,6 +375,7 @@
       if (r.falta_sql) {
         caja.appendChild(crear("div", "pa_aviso_critico",
           "Falta ejecutar sql/2026_12_15_pedido_captura_uso.sql en esta base: sin esas tablas no se registra qué captura usa cada usuario."));
+        pintarComentarios(caja, r.comentarios);
         return;
       }
       var t = r.totales;
@@ -421,7 +422,51 @@
         detalle.appendChild(envoltura);
       }
       caja.appendChild(detalle);
+      pintarComentarios(caja, r.comentarios);
     });
+  }
+
+  //Comentarios y sugerencias que dejan los usuarios en la confirmación del pedido (los 200 más recientes)
+  function pintarComentarios(caja, lista) {
+    caja.appendChild(crear("label", "titulo pa_coment_titulo", "Comentarios y sugerencias"));
+    if (lista === null || lista === undefined) {
+      caja.appendChild(crear("div", "pa_aviso_critico",
+        "Falta ejecutar sql/2026_12_17_pedido_captura_comentario.sql en esta base: sin esa tabla los usuarios no pueden enviar comentarios."));
+      return;
+    }
+    if (!lista.length) {
+      caja.appendChild(crear("p", "pa_nota", "Aún no hay comentarios: los usuarios los escriben al terminar de guardar un pedido en la captura nueva."));
+      return;
+    }
+    var envoltura = crear("div", "");
+    envoltura.style.overflowX = "auto";
+    var tabla = crear("table", "table table-sm pa_tbl_uso");
+    var cab = crear("tr");
+    ["Fecha", "Usuario", "Pedido", "Comentario"].forEach(function (c) { cab.appendChild(crear("th", "", c)); });
+    var thead = crear("thead");
+    thead.appendChild(cab);
+    tabla.appendChild(thead);
+    var cuerpo = crear("tbody");
+    lista.forEach(function (c) {
+      var tr = crear("tr");
+      tr.appendChild(crear("td", "pa_coment_fecha", fechaCorta(c.fecha)));
+      tr.appendChild(crear("td", "", c.nombre + (c.login ? " (" + c.login + ")" : "") + (c.lugar ? " · " + c.lugar : "")));
+      var pedido = crear("td", "");
+      //Sin número de control: el pedido ya no está en pg_pedidos
+      if (c.idpedido && c.no_control) {
+        var a = crear("a", "", "Control " + c.no_control + (c.no_pedido ? " / Pedido " + c.no_pedido : ""));
+        a.href = "list_pedidos.php?pedido=" + encodeURIComponent(c.idpedido);
+        a.target = "_blank";
+        a.rel = "noopener";
+        pedido.appendChild(a);
+      }
+      tr.appendChild(pedido);
+      tr.appendChild(crear("td", "pa_coment_texto", c.comentario));
+      cuerpo.appendChild(tr);
+    });
+    tabla.appendChild(cuerpo);
+    envoltura.appendChild(tabla);
+    caja.appendChild(envoltura);
   }
 
   //Guardar una sección: solo los campos que cambiaron, todos juntos (o todos o ninguno)

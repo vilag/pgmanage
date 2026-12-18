@@ -72,6 +72,9 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                     .pa_tbl_uso td, .pa_tbl_uso th { font-size: 12px; white-space: nowrap; }
                     .pa_tbl_uso th { white-space: normal; vertical-align: bottom !important; }
                     .pa_tbl_uso .num { text-align: right; font-variant-numeric: tabular-nums; }
+                    .pa_seccion label.pa_coment_titulo { margin-top: 18px; }
+                    .pa_tbl_uso td.pa_coment_texto { white-space: pre-wrap; word-break: break-word; min-width: 260px; }
+                    .pa_tbl_uso td.pa_coment_fecha { font-variant-numeric: tabular-nums; }
                     /* Monitor BD */
                     .pm_filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
                     .pm_filtros .btn-group .btn.active { background-color: #2A3F54; border-color: #2A3F54; color: #fff; }

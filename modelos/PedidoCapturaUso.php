@@ -39,6 +39,39 @@ Class PedidoCapturaUso
 			'ii', array((int)$idpedido, (int)$idusuario));
 	}
 
+	//Comentario o sugerencia escrito en la confirmación del pedido. El texto llega ya limpio y recortado (ajax). Devuelve
+	//true si se registró; sin la tabla (sql/2026_12_17_pedido_captura_comentario.sql) devuelve false.
+	public function registrar_comentario($idusuario, $idpedido, $comentario)
+	{
+		return $this->ejecutar("INSERT INTO pedido_captura_comentario (idusuario, idpg_pedidos, comentario, fecha) VALUES (?, ?, ?, NOW())",
+			'iis', array((int)$idusuario, (int)$idpedido, (string)$comentario));
+	}
+
+	//Los comentarios más recientes, para el panel. null si falta la tabla.
+	public function comentarios($limite=200)
+	{
+		try {
+			$filas=$this->filas("SELECT c.idcomentario, c.idpg_pedidos, c.comentario, c.fecha,
+					TRIM(CONCAT_WS(' ', u.nombre, u.apellido_p)) AS nombre, u.login, u.lugar, p.no_control, p.no_pedido
+				FROM pedido_captura_comentario c
+				LEFT JOIN usuario u ON u.idusuario=c.idusuario
+				LEFT JOIN pg_pedidos p ON p.idpg_pedidos=c.idpg_pedidos AND c.idpg_pedidos>0
+				ORDER BY c.idcomentario DESC LIMIT ".max(1, (int)$limite));
+		} catch (Throwable $e) {
+			if (stripos($e->getMessage(), "doesn't exist")!==false) {
+				return null;
+			}
+			throw $e;
+		}
+		$lista=array();
+		foreach ($filas as $f) {
+			$lista[]=array('nombre'=>(string)$f['nombre'], 'login'=>(string)$f['login'], 'lugar'=>(string)$f['lugar'],
+				'comentario'=>(string)$f['comentario'], 'fecha'=>$f['fecha'], 'idpedido'=>(int)$f['idpg_pedidos'],
+				'no_control'=>$f['no_control']!==null ? (string)$f['no_control'] : '', 'no_pedido'=>$f['no_pedido']!==null ? (string)$f['no_pedido'] : '');
+		}
+		return $lista;
+	}
+
 	private function ejecutar($sql, $tipos, $valores)
 	{
 		global $conexion;

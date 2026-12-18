@@ -458,6 +458,13 @@ if ($pc_permitido)
           #pc .pc-numeros div { border: 1px solid var(--pc-borde); border-radius: var(--pc-radio); padding: 12px 22px; min-width: 150px; }
           #pc .pc-numeros span { display: block; color: var(--pc-suave); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
           #pc .pc-numeros b { font-size: 24px; color: var(--pc-azul); }
+          #pc .pc-comentario { max-width: 520px; margin: 36px auto 0; padding-top: 24px; border-top: 1px solid var(--pc-borde); text-align: left; }
+          #pc .pc-comentario label { display: block; font-weight: 600; color: var(--pc-azul); margin: 0; }
+          #pc .pc-comentario .pc-ayuda { margin: 2px 0 10px; font-size: 12px; }
+          #pc .pc-comentario textarea { width: 100%; }
+          #pc .pc-comentario-pie { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 10px; }
+          #pc .pc-comentario-cuenta { color: var(--pc-suave); font-size: 12px; margin-right: auto; }
+          #pc .pc-comentario-gracias { color: var(--pc-verde-osc); font-weight: 600; margin: 0 0 4px; }
           #pc .pc-esqueleto { height: 14px; border-radius: 4px; background: linear-gradient(90deg, #EEF1F4 25%, #F7F8FA 50%, #EEF1F4 75%); background-size: 200% 100%; animation: pcCarga 1.2s infinite; margin: 10px 0; }
           @keyframes pcCarga { from { background-position: 200% 0; } to { background-position: -200% 0; } }
           #pc .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

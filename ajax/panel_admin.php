@@ -228,7 +228,8 @@ try {
 				//Cuántos usuarios usan cada captura de pedidos (solo tiene datos con la captura nueva activa para todos)
 				require_once "../modelos/PedidoCapturaUso.php";
 				$uso=new PedidoCapturaUso();
-				panel_responder(array('ok'=>true)+$uso->resumen());
+				//Con los comentarios de la confirmación del pedido (null si falta su tabla)
+				panel_responder(array('ok'=>true, 'comentarios'=>$uso->comentarios())+$uso->resumen());
 			break;
 
 			case 'monitor_resumen':

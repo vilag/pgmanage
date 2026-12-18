@@ -59,6 +59,8 @@ Class PedidoCaptura
 	const SUGERENCIAS_MAX=8;
 	//Un valor se pone de entrada si el usuario lo usó en al menos esta parte de sus pedidos (y tiene al menos 5)
 	const SUGERENCIA_DEFECTO=0.6;
+	//Largo máximo de un comentario o sugerencia de la confirmación (ajax op=comentario y el campo de la página)
+	const COMENTARIO_MAX=2000;
 	//Documentos de licitación y muestras: campo del formulario => tipo en la tabla documentos, prefijo del archivo
 	public static $documentos=array(
 		'doc_oc'=>array('tipo'=>'2', 'prefijo'=>'1_', 'nombre'=>'Orden de compra'),

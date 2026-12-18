@@ -2241,10 +2241,71 @@
         h("div", null, [h("span", { text: "No. de pedido" }), h("b", { text: String(r.no_pedido) })])]),
       h("div", { style: "display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;" }, [
         h("a", { class: "pc-btn pc-btn-pri pc-btn-lg", href: url }, [ico("fa-external-link"), " Abrir el pedido"]),
-        h("button", { type: "button", class: "pc-btn pc-btn-sec pc-btn-lg", onclick: empezar }, [ico("fa-plus"), " Capturar otro pedido"])
-      ])
+        h("button", { type: "button", class: "pc-btn pc-btn-sec pc-btn-lg", onclick: function () { if (dejarComentario()) empezar(); } },
+          [ico("fa-plus"), " Capturar otro pedido"])
+      ]),
+      cajaComentario(r.idpedido)
     ]));
     window.scrollTo(0, 0);
+  }
+
+  //Comentarios y sugerencias sobre la captura (ajax op=comentario; se leen en el Panel de administración, pestaña Pedidos)
+  var COMENTARIO_MAX = 2000; //igual que PedidoCaptura::COMENTARIO_MAX
+
+  function cajaComentario(idpedido) {
+    var caja = h("div", { class: "pc-comentario" });
+    function formulario(enfocar) {
+      vaciar(caja);
+      var campo = h("textarea", { id: "pc_comentario", class: "pc-control", rows: "3", maxlength: String(COMENTARIO_MAX),
+        placeholder: "Ej. Me gustaría poder… / Se me dificultó…" });
+      var cuenta = h("span", { class: "pc-comentario-cuenta", "aria-live": "polite" });
+      var enviar = h("button", { type: "button", class: "pc-btn pc-btn-sec", disabled: true }, [ico("fa-paper-plane"), " Enviar comentario"]);
+      function actualizar() {
+        var n = campo.value.length;
+        cuenta.textContent = n > COMENTARIO_MAX * 0.8 ? n + " / " + COMENTARIO_MAX : "";
+        enviar.disabled = !campo.value.trim();
+      }
+      campo.addEventListener("input", actualizar);
+      enviar.addEventListener("click", function () {
+        var texto = campo.value.trim();
+        if (!texto) return;
+        enviar.disabled = true;
+        campo.disabled = true;
+        api("comentario", { comentario: texto, idpedido: idpedido || 0 }).then(function (r) {
+          if (!r.ok) {
+            campo.disabled = false;
+            actualizar();
+            errorRespuesta(r);
+            return;
+          }
+          vaciar(caja);
+          agregar(caja, [
+            h("p", { class: "pc-comentario-gracias", role: "status" }, [ico("fa-check-circle"), " ¡Gracias! Recibimos su comentario."]),
+            h("button", { type: "button", class: "pc-btn pc-btn-txt", onclick: function () { formulario(true); } }, "Enviar otro comentario")
+          ]);
+        });
+      });
+      agregar(caja, [
+        h("label", { for: "pc_comentario" }, [ico("fa-comment-o"), " ¿Algo que podamos mejorar?"]),
+        h("p", { class: "pc-ayuda", text: "Opcional. Cuéntenos qué se le dificultó o qué le gustaría que tuviera la captura." }),
+        campo,
+        h("div", { class: "pc-comentario-pie" }, [cuenta, enviar])
+      ]);
+      if (enfocar) campo.focus();
+    }
+    formulario(false);
+    return caja;
+  }
+
+  //Hay un comentario escrito en la confirmación que no se ha enviado (ni se está enviando)
+  function comentarioPendiente() {
+    var campo = $("pc_comentario");
+    return !!(campo && !campo.disabled && campo.value.trim());
+  }
+
+  //Capturar otro pedido desde la confirmación (al salir de la página pregunta el beforeunload)
+  function dejarComentario() {
+    return !comentarioPendiente() || confirm("Escribió un comentario y no lo ha enviado. ¿Salir sin enviarlo?");
   }
 
   // ===================================================================== inicio
@@ -2398,7 +2459,8 @@
   };
   $("pc_practica_salir").addEventListener("click", terminarPractica);
   window.addEventListener("beforeunload", function (e) {
-    if (guardando) { e.preventDefault(); e.returnValue = ""; }
+    //Guardando, o con un comentario sin enviar en la confirmación (Abrir el pedido, el menú, cerrar la pestaña)
+    if (guardando || comentarioPendiente()) { e.preventDefault(); e.returnValue = ""; }
   });
 
   api("iniciar").then(function (r) {

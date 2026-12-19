@@ -40,7 +40,7 @@
 
   function filtros() {
     return { periodo: est.periodo, estado: el("pe_estado").value, origen: el("pe_origen").value,
-      sin_avisos: el("pe_sin_avisos").checked ? "1" : "0", texto: el("pe_texto").value.trim() };
+      sin_avisos: el("pe_sin_avisos").checked ? "1" : "0", texto: el("pe_busqueda").value.trim() };
   }
 
   function cargar() {
@@ -357,7 +357,8 @@
   ["pe_estado", "pe_origen", "pe_sin_avisos"].forEach(function (id) {
     el(id).addEventListener("change", function () { if (est.firma) volver(); else cargar(); });
   });
-  el("pe_texto").addEventListener("input", function () {
+  //(No "pe_texto": ese id es del aviso de la nueva captura, scripts/pedido_eleccion.js, que también carga esta página)
+  el("pe_busqueda").addEventListener("input", function () {
     clearTimeout(est.buscar);
     est.buscar = setTimeout(function () { if (est.firma) volver(); else cargar(); }, 450);
   });

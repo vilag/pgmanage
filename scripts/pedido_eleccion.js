@@ -3,6 +3,9 @@
 // - Enlace con data-pedido-nuevo (Pedidos > Nuevo, en los dos menús): abre una ventana para elegir entre la captura
 //   nueva (pedido_captura.php) y la anterior (sale_product.php).
 // - Enlace con data-pedido-eleccion="anterior|nueva" (p. ej. "Usar la captura anterior" en la nueva): solo registra.
+// - Con data-al-abrir="1" (sale_product.php para capturar): la misma ventana aparece al abrir la página. "Seguir con la
+//   anterior" registra y la cierra; "Usar la nueva versión" lleva a pedido_captura.php. No aparece si en esta pestaña se
+//   acaba de elegir la anterior (en el menú o en el enlace de la nueva): ya eligió.
 //La elección se manda a ajax/pedido_eleccion.php para el resumen del panel; si no responde en 1.5 s se navega igual.
 //Ctrl/Cmd/Shift + clic o clic con la rueda abren el enlace normal (la captura nueva) sin preguntar.
 (function () {
@@ -12,6 +15,9 @@
   if (!script || !window.fetch || !window.Promise) return;
   var csrf = script.getAttribute("data-csrf") || "";
   var CLAVE = "pgmanage_pedido_eleccion_" + (script.getAttribute("data-usuario") || "");
+  var AL_ABRIR = script.getAttribute("data-al-abrir") === "1";
+  //Marca de una sola vez (por pestaña): se acaba de elegir la anterior y se va a sale_product.php
+  var RECIEN = "pgmanage_pedido_anterior_elegida";
   var URL_ANTERIOR = "sale_product.php";
   var URL_NUEVA = "pedido_captura.php";
 
@@ -39,6 +45,9 @@
 
   function ir(eleccion, url) {
     yendo = true;
+    if (eleccion === "anterior") {
+      try { sessionStorage.setItem(RECIEN, String(Date.now())); } catch (e) { /* solo volvería a preguntar */ }
+    }
     registrar(eleccion).then(function () { location.href = url; });
   }
 
@@ -138,6 +147,12 @@
 
   function elegir(k) {
     if (yendo) return;
+    //Abierta por la página (ya está en la captura anterior): elegir la anterior solo registra y cierra
+    if (!enlace && AL_ABRIR && k === "anterior") {
+      registrar(k);
+      cerrar();
+      return;
+    }
     botones.anterior.disabled = true;
     botones.nueva.disabled = true;
     botones[k].textContent = "Abriendo...";
@@ -182,4 +197,19 @@
       cerrar();
     }
   });
+
+  //sale_product.php para capturar: pregunta al abrir, salvo que en esta pestaña se acabe de elegir la anterior (la marca
+  //vale una vez y 2 minutos: si se recarga la página después, vuelve a preguntar)
+  if (AL_ABRIR) {
+    var recien = 0;
+    try {
+      recien = +sessionStorage.getItem(RECIEN) || 0;
+      sessionStorage.removeItem(RECIEN);
+    } catch (e) { /* sin sessionStorage: pregunta */ }
+    if (!(recien && Date.now() - recien < 120000)) {
+      var abrir_al_cargar = function () { abrir(null); };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", abrir_al_cargar);
+      else abrir_al_cargar();
+    }
+  }
 })();

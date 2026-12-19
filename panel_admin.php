@@ -357,7 +357,7 @@ $es_developer_panel=accesos_menu()->es_developer($_SESSION['idusuario']);
                               <option value="navegador">Solo navegador</option>
                             </select>
                             <label class="pm_auto"><input type="checkbox" id="pe_sin_avisos" checked> Sin avisos</label>
-                            <input type="search" class="form-control form-control-sm pe_buscar" id="pe_texto" maxlength="100" placeholder="Buscar en mensaje o archivo" aria-label="Buscar">
+                            <input type="search" class="form-control form-control-sm pe_buscar" id="pe_busqueda" maxlength="100" placeholder="Buscar en mensaje o archivo" aria-label="Buscar">
                             <button type="button" class="btn btn-secondary btn-sm" id="pe_actualizar"><i class="fa fa-refresh"></i> Actualizar</button>
                             <span class="pa_nota" id="pe_hora"></span>
                           </div>

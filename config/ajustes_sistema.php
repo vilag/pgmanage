@@ -39,7 +39,7 @@ if (!function_exists('ajustes_definiciones'))
 				'ayuda'=>'0 = desactivado. Recomendado: 30. Las revisiones automáticas (mensajes del chat, notificaciones de pedidos, columna Sesión de Usuarios) no cuentan como actividad. También es el tiempo tras el que un usuario deja de aparecer con sesión activa en Usuarios.'),
 			'pedido_nuevo_activo'=>array('tipo'=>'bool', 'defecto'=>0, 'seccion'=>'pedidos', 'critico'=>true,
 				'etiqueta'=>'Usar la captura nueva de pedidos para todos',
-				'ayuda'=>'Al dar clic en Pedidos > Nuevo, cada usuario ve un aviso de la nueva versión y elige entre la captura nueva (pedido_captura.php) y la anterior (sale_product.php). Inactivo: el enlace abre la anterior y solo los developers ven la nueva.'),
+				'ayuda'=>'Al dar clic en Pedidos > Nuevo o al abrir sale_product.php para capturar, cada usuario ve un aviso de la nueva versión y elige entre la captura nueva (pedido_captura.php) y la anterior (sale_product.php). Inactivo: el enlace abre la anterior y solo los developers ven la nueva.'),
 			//Monitor BD (config/monitor_bd.php). Se leen con ajustes_copia(): antes de abrir la conexión, sin la base.
 			'monitor_activo'=>array('tipo'=>'bool', 'defecto'=>1, 'seccion'=>'monitor',
 				'etiqueta'=>'Medir conexiones y consultas',

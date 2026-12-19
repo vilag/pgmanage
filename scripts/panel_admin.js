@@ -270,7 +270,7 @@
       nota.style.marginBottom = "12px";
       nota.appendChild(crear("span", "pa_estado " + (nueva ? "no" : "si"), nueva ? "Captura nueva" : "Captura anterior"));
       nota.appendChild(document.createTextNode(nueva
-        ? " Al dar clic en Pedidos > Nuevo, cada usuario ve el aviso y elige entre la captura nueva y la anterior."
+        ? " Al dar clic en Pedidos > Nuevo o al abrir la captura anterior, cada usuario ve el aviso y elige entre la captura nueva y la anterior."
         : " Los usuarios capturan en sale_product.php; solo los developers ven la captura nueva."));
       form.appendChild(nota);
       var probar = crear("a", "", "Abrir la captura nueva");
@@ -387,7 +387,7 @@
       fila.appendChild(tarjetaUso("Guardaron en la anterior", t.usuarios_anterior, usuarios(t.usuarios_anterior) + " · " + plural(t.pedidos_anterior, "pedido")));
       caja.appendChild(fila);
       caja.appendChild(crear("span", "pa_ayuda",
-        "Elección: lo último que eligió cada usuario en el aviso de Pedidos > Nuevo (o en \"Usar la captura anterior\"). " +
+        "Elección: lo último que eligió cada usuario en el aviso (Pedidos > Nuevo o al abrir la captura anterior) o en \"Usar la captura anterior\". " +
         "Pedidos: guardados desde la activación" + (r.desde ? " (" + fechaCorta(r.desde) + ")" : "") + "; quien usó las dos cuenta en ambas. " +
         "No incluye developers."));
 
@@ -487,7 +487,7 @@
           !confirm("Se activará el MODO MANTENIMIENTO: todos los usuarios que no sean developers quedarán fuera del sistema de inmediato.\n\n¿Continuar?")) return;
       if (cambios.soporte_activo === "0" && !confirm("Los usuarios dejarán de ver el botón de soporte. ¿Continuar?")) return;
       if (cambios.pedido_nuevo_activo === "1" &&
-          !confirm("TODOS los usuarios verán el aviso de la nueva versión al dar clic en Pedidos > Nuevo y podrán elegir entre la captura nueva y la anterior.\n\n¿Continuar?")) return;
+          !confirm("TODOS los usuarios verán el aviso de la nueva versión al dar clic en Pedidos > Nuevo o al abrir la captura anterior, y podrán elegir entre la captura nueva y la anterior.\n\n¿Continuar?")) return;
       if (cambios.pedido_nuevo_activo === "0" &&
           !confirm("Se quita el aviso: todos los usuarios regresarán a la captura anterior (sale_product.php). ¿Continuar?")) return;
       msg.textContent = "";

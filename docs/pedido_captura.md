@@ -11,7 +11,7 @@ decide cuándo usar la nueva para todos, igual que con el menú nuevo.
 | `ajax/pedido_captura.php` | Peticiones: `iniciar`, `catalogo`, `clientes`, `cliente`, `historial`, `practica`, `guardar`, `comentario`. |
 | `modelos/PedidoCaptura.php` | Reglas, validación y el guardado en una sola transacción. |
 | `sql/2026_12_10_pedido_captura.sql` | Ajuste `pedido_nuevo_activo` (inactivo). |
-| `scripts/pedido_eleccion.js`, `css/pedido_eleccion.css` | Aviso de la nueva versión en Pedidos > Nuevo (ver «Aviso de la nueva versión»). |
+| `scripts/pedido_eleccion.js`, `css/pedido_eleccion.css` | Aviso de la nueva versión en Pedidos > Nuevo y al abrir `sale_product.php` para capturar (ver «Aviso de la nueva versión»). |
 | `ajax/pedido_eleccion.php` | Registra lo que elige cada usuario en el aviso. |
 | `modelos/PedidoCapturaUso.php` | Elecciones, pedidos guardados con la nueva y el resumen del panel. |
 | `sql/2026_12_15_pedido_captura_uso.sql` | Tablas `pedido_captura_eleccion` y `pedido_captura_pedido`. |
@@ -30,7 +30,8 @@ decide cuándo usar la nueva para todos, igual que con el menú nuevo.
    - Pide contraseña y código TOTP, como todo el panel.
    - El cambio queda en la bitácora.
    - Aplica en la siguiente página de cada usuario. Los ajustes se leen de `ajustes.json`, sin abrir conexión a la base.
-   - Desde ese momento, **Pedidos > Nuevo** muestra a todos (developers incluidos) el aviso de la nueva versión y cada
+   - Desde ese momento, **Pedidos > Nuevo** (y abrir `sale_product.php` para capturar) muestra a todos (developers
+     incluidos) el aviso de la nueva versión y cada
      usuario elige con cuál capturar. El panel muestra cuántos usan cada una.
 4. Para volver atrás, se desmarca el mismo ajuste. No hay que migrar nada: los pedidos que guarda la captura nueva son
    iguales a los de la anterior.
@@ -49,6 +50,15 @@ anterior**.
 - Si el script no carga, el enlace abre la captura nueva, que tiene "Usar la captura anterior".
 - Los dos menús (`header.php` y `header_nuevo.php`) marcan el enlace con `data-pedido-nuevo`; `header_selector.php`
   carga el script solo con el ajuste activo.
+- **Al abrir `sale_product.php` para capturar** (sin `?pedido=N`; por ejemplo, con un marcador o escribiendo la
+  dirección) aparece
+  la misma ventana. "Seguir con la anterior" registra la elección y la cierra; "Usar la nueva versión" lleva a
+  `pedido_captura.php`; Esc o la ✕ la cierran sin registrar.
+  - No aparece si en esa pestaña se acaba de elegir la anterior en el menú o con "Usar la captura anterior" de la
+    nueva. Es una marca en `sessionStorage` de una sola vez y 2 minutos; si después se recarga la página, vuelve a
+    preguntar.
+  - Tampoco aparece en `sale_product.php?pedido=N` (consulta de un pedido), ni a quien no tiene los permisos de la
+    captura. `header_selector.php` lo indica con `data-al-abrir="1"` en el script.
 
 **Qué se registra** (`modelos/PedidoCapturaUso.php`):
 - `pedido_captura_eleccion`: por usuario, la última elección, cuántas veces eligió cada una y las fechas. Cuenta el

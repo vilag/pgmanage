@@ -39,9 +39,15 @@ decide cuándo usar la nueva para todos, igual que con el menú nuevo.
 
 ## Aviso de la nueva versión (con la captura nueva activa para todos)
 
-Al dar clic en **Pedidos > Nuevo**, en lugar de abrir una captura, se muestra una ventana: "Ya está disponible una
-nueva forma de capturar pedidos", con tres ventajas y dos botones, **Usar la nueva versión** y **Seguir con la
-anterior**.
+Al dar clic en **Pedidos > Nuevo**, en lugar de abrir una captura, se muestra una ventana: "Una nueva forma de
+capturar pedidos", con tres ventajas y dos botones, **Usar la nueva versión** y **Seguir con la anterior**.
+- Diseño "Aviso de nueva captura de pedidos" (`css/pedido_eleccion.css`):
+  - En escritorio va en dos columnas: el texto y, a la derecha, un dibujo de la captura nueva (pasos, resumen y
+    "Guardar pedido").
+  - Entre 600 y 999 px va en una columna, sin el dibujo.
+  - En celular es una hoja desde abajo, con los botones uno sobre otro.
+- Usa la letra Figtree, servida desde `css/fuentes/`. Su licencia OFL está en `css/fuentes/figtree-OFL.txt`; no se
+  pide a Google. Solo trae caracteres latinos, que incluyen los del español. Si no carga, se usa la letra del sistema.
 - Aparece cada vez que se da clic en Nuevo: el usuario puede cambiar de captura en cualquier pedido. Si ya eligió
   antes, la ventana dice cuál y deja el foco en ese botón (con Enter repite la elección). La última elección se
   recuerda en el navegador (`localStorage`), sin consultar la base.

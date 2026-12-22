@@ -21,7 +21,7 @@
   var URL_ANTERIOR = "sale_product.php";
   var URL_NUEVA = "pedido_captura.php";
 
-  var fondo = null, dialogo = null, previa = null, botones = {}, enlace = null, foco_previo = null, yendo = false;
+  var fondo = null, dialogo = null, nota = null, botones = {}, enlace = null, foco_previo = null, yendo = false;
 
   function ultima() {
     try { return localStorage.getItem(CLAVE) || ""; } catch (e) { return ""; }
@@ -58,6 +58,64 @@
     return e;
   }
 
+  //Íconos (trazos fijos, sin datos del usuario)
+  function svg(tam, trazo, grosor, d) {
+    return '<svg aria-hidden="true" focusable="false" width="' + tam + '" height="' + tam + '" viewBox="0 0 24 24" fill="none" stroke="' +
+      trazo + '" stroke-width="' + grosor + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg>';
+  }
+  var ICONOS = {
+    pasos: "M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17",
+    historial: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7.5V12l3 2",
+    guia: "M12 3 2 8l10 5 10-5-10-5zM6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5M22 8v6",
+    palomita: "M5 12.5 10 17 19 7",
+    cerrar: "M5 5l14 14M19 5 5 19"
+  };
+
+  //Lado derecho en escritorio: cómo se ve la captura nueva (pasos, resumen del pedido y el botón para guardarlo). Solo dibujo.
+  function ilustracion() {
+    var lado = crear("div", "pe-ilustracion");
+    lado.setAttribute("role", "img");
+    lado.setAttribute("aria-label", "Vista de la nueva captura: tres pasos y el resumen del pedido");
+
+    var pasos = crear("div", "pe-tarjeta");
+    ["Cliente", "Productos", "Condiciones y pago"].forEach(function (t, i) {
+      var p = crear("div", "pe-paso" + (i === 2 ? " pe-paso-actual" : ""));
+      var marca = crear("span", "pe-paso-marca");
+      if (i === 2) marca.textContent = "3";
+      else marca.innerHTML = svg(14, "#FFFFFF", 3, ICONOS.palomita);
+      p.appendChild(marca);
+      p.appendChild(crear("span", "", t));
+      pasos.appendChild(p);
+    });
+
+    var resumen = crear("div", "pe-tarjeta pe-resumen");
+    resumen.appendChild(crear("div", "pe-resumen-titulo", "Su pedido"));
+    var renglones = crear("div", "pe-renglones");
+    [[150, 48], [112, 40], [134, 54]].forEach(function (anchos) {
+      var r = crear("div", "pe-renglon");
+      anchos.forEach(function (w) {
+        var b = crear("span", "pe-barra");
+        b.style.width = w + "px";
+        r.appendChild(b);
+      });
+      renglones.appendChild(r);
+    });
+    resumen.appendChild(renglones);
+    var total = crear("div", "pe-total");
+    total.appendChild(crear("span", "", "Total"));
+    total.appendChild(crear("span", "pe-barra"));
+    resumen.appendChild(total);
+
+    var guardar = crear("div", "pe-guardar");
+    guardar.innerHTML = svg(18, "#1ABB9C", 2.5, ICONOS.palomita);
+    guardar.appendChild(document.createTextNode("Guardar pedido"));
+
+    lado.appendChild(pasos);
+    lado.appendChild(resumen);
+    lado.appendChild(guardar);
+    return lado;
+  }
+
   function construir() {
     fondo = crear("div", "pe-fondo");
     fondo.hidden = true;
@@ -67,51 +125,60 @@
     dialogo.setAttribute("aria-labelledby", "pe_titulo");
     dialogo.setAttribute("aria-describedby", "pe_texto");
 
-    var cerrar_x = crear("button", "pe-cerrar");
-    cerrar_x.type = "button";
-    cerrar_x.setAttribute("aria-label", "Cerrar sin elegir");
-    cerrar_x.innerHTML = "&times;";
-    cerrar_x.addEventListener("click", cerrar);
+    var contenido = crear("div", "pe-contenido");
 
     var cabeza = crear("div", "pe-cabeza");
-    var icono = crear("span", "pe-icono");
-    icono.setAttribute("aria-hidden", "true");
-    icono.innerHTML = '<i class="fa fa-star"></i>';
-    cabeza.appendChild(icono);
-    cabeza.appendChild(crear("span", "pe-etiqueta", "Nueva versión"));
-
-    var titulo = crear("h2", "", "Ya está disponible una nueva forma de capturar pedidos");
+    cabeza.appendChild(crear("p", "pe-etiqueta", "Nueva versión"));
+    var titulo = crear("h2", "pe-titulo", "Una nueva forma de capturar pedidos");
     titulo.id = "pe_titulo";
-    var texto = crear("p", "pe-texto", "Puede usarla desde ahora o seguir con la captura de siempre. El pedido se guarda igual con cualquiera de las dos.");
+    var texto = crear("p", "pe-texto", "Use la que prefiera: el pedido se guarda igual con cualquiera de las dos.");
     texto.id = "pe_texto";
+    cabeza.appendChild(titulo);
+    cabeza.appendChild(texto);
 
-    var puntos = crear("ul", "pe-puntos");
-    ["Pasos guiados y todo el pedido a la vista antes de guardarlo.",
-     "Propone las condiciones y datos de pago de su último pedido a ese cliente, y guarda todo de una sola vez.",
-     "Incluye una guía paso a paso y un modo práctica que no guarda nada."].forEach(function (t) {
-      puntos.appendChild(crear("li", "", t));
+    var ventajas = crear("ul", "pe-ventajas");
+    [["pasos", "Pasos guiados", "Todo el pedido a la vista antes de guardarlo."],
+     ["historial", "Menos datos que llenar", "Propone las condiciones y datos de pago de su último pedido a ese cliente, y guarda todo de una sola vez."],
+     ["guia", "Guía y modo práctica", "Aprenda paso a paso y pruebe sin guardar nada."]].forEach(function (v) {
+      var li = crear("li", "pe-ventaja");
+      var icono = crear("span", "pe-ventaja-icono");
+      icono.innerHTML = svg(20, "#169F85", 2, ICONOS[v[0]]);
+      var txt = crear("span", "pe-ventaja-texto");
+      txt.appendChild(crear("span", "pe-ventaja-titulo", v[1]));
+      txt.appendChild(crear("span", "pe-ventaja-detalle", v[2]));
+      li.appendChild(icono);
+      li.appendChild(txt);
+      ventajas.appendChild(li);
     });
 
-    previa = crear("p", "pe-previa");
-
+    //La nueva versión primero (a la izquierda; arriba en celular)
+    var pie = crear("div", "pe-pie");
     var acciones = crear("div", "pe-acciones");
-    botones.anterior = crear("button", "pe-btn pe-sec", "Seguir con la anterior");
     botones.nueva = crear("button", "pe-btn pe-pri", "Usar la nueva versión");
-    ["anterior", "nueva"].forEach(function (k) {
+    botones.anterior = crear("button", "pe-btn pe-sec", "Seguir con la anterior");
+    ["nueva", "anterior"].forEach(function (k) {
       var b = botones[k];
       b.type = "button";
       b.addEventListener("click", function () { elegir(k); });
       acciones.appendChild(b);
     });
+    nota = crear("p", "pe-nota");
+    pie.appendChild(acciones);
+    pie.appendChild(nota);
 
+    contenido.appendChild(cabeza);
+    contenido.appendChild(ventajas);
+    contenido.appendChild(pie);
+
+    var cerrar_x = crear("button", "pe-cerrar");
+    cerrar_x.type = "button";
+    cerrar_x.setAttribute("aria-label", "Cerrar sin elegir");
+    cerrar_x.innerHTML = svg(18, "currentColor", 2.25, ICONOS.cerrar);
+    cerrar_x.addEventListener("click", cerrar);
+
+    dialogo.appendChild(contenido);
+    dialogo.appendChild(ilustracion());
     dialogo.appendChild(cerrar_x);
-    dialogo.appendChild(cabeza);
-    dialogo.appendChild(titulo);
-    dialogo.appendChild(texto);
-    dialogo.appendChild(puntos);
-    dialogo.appendChild(previa);
-    dialogo.appendChild(acciones);
-    dialogo.appendChild(crear("p", "pe-nota", "Puede elegir cada vez que capture un pedido."));
     fondo.appendChild(dialogo);
     document.body.appendChild(fondo);
 
@@ -126,9 +193,8 @@
     yendo = false;
     foco_previo = document.activeElement;
     var u = ultima();
-    previa.textContent = u === "nueva" ? "La última vez eligió la nueva versión."
-      : u === "anterior" ? "La última vez eligió la captura anterior." : "";
-    previa.hidden = !u;
+    nota.textContent = (u === "nueva" ? "La última vez eligió la nueva versión. "
+      : u === "anterior" ? "La última vez eligió la captura anterior. " : "") + "Puede elegir cada vez que capture un pedido.";
     ["anterior", "nueva"].forEach(function (k) {
       botones[k].disabled = false;
       botones[k].textContent = k === "nueva" ? "Usar la nueva versión" : "Seguir con la anterior";

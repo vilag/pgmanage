@@ -1,52 +1,123 @@
-/* Aviso de la nueva captura de pedidos (scripts/pedido_eleccion.js). Ver docs/pedido_captura.md. */
+/* Aviso de la nueva captura de pedidos (scripts/pedido_eleccion.js). Ver docs/pedido_captura.md.
+   Diseño "Aviso de nueva captura de pedidos": escritorio en dos columnas (texto y una vista de la captura nueva);
+   pantallas medianas en una columna; celular como hoja desde abajo.
+   Todo va con el prefijo pe- y valores explícitos (márgenes y rellenos incluidos), porque se muestra sobre páginas con
+   estilos de Bootstrap y del tema; el menú anterior (header.php) además pone margin y padding en 0 a todo (*).
+   Colores del sistema (los del tema y de pedido_captura.php): azul #2A3F54, verde #1ABB9C y #169F85, texto #34495E,
+   texto suave #73879C, bordes #CBD3DB y #E3E7EC, fondo #F5F7FA; los verdes claros son tintes del verde. */
+
+/* Figtree (SIL Open Font License, css/fuentes/figtree-OFL.txt), servida desde el sistema: solo caracteres latinos
+   (incluye los del español) y pesos 400 a 700 en un solo archivo. El navegador la descarga solo al mostrar el aviso. */
+@font-face {
+  font-family: "PE Figtree";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("fuentes/figtree-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 html.pe-abierta, html.pe-abierta body { overflow: hidden; }
 
-.pe-fondo { position: fixed; inset: 0; top: 0; right: 0; bottom: 0; left: 0; z-index: 10050;
-  background-color: rgba(42, 63, 84, 0.55); display: flex; align-items: center; justify-content: center;
+.pe-fondo { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10050;
+  background-color: rgba(42, 63, 84, 0.6); display: flex; align-items: center; justify-content: center;
   padding: 16px; overflow-y: auto; }
 .pe-fondo[hidden] { display: none; }
 
-.pe-dialogo { position: relative; box-sizing: border-box; width: 100%; max-width: 480px; margin: auto;
-  background-color: #fff; border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25);
-  padding: 22px 24px 18px; color: #34495E; font-size: 13px; line-height: 1.5; text-align: left;
-  animation: pe-entrar 0.18s ease-out; }
+.pe-dialogo { position: relative; box-sizing: border-box; display: flex; width: 100%; max-width: 960px;
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); margin: auto; overflow: hidden; background-color: #FFFFFF; border-radius: 24px;
+  box-shadow: 0 32px 80px rgba(42, 63, 84, 0.35); color: #34495E; text-align: left;
+  font-family: "PE Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px;
+  line-height: 1.4; font-weight: 400; letter-spacing: normal; animation: pe-entrar 0.2s ease-out; }
 .pe-dialogo *, .pe-dialogo *::before, .pe-dialogo *::after { box-sizing: border-box; }
+.pe-dialogo svg { display: block; flex: none; }
 
-@keyframes pe-entrar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .pe-dialogo { animation: none; } }
+@keyframes pe-entrar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-.pe-cerrar { position: absolute; top: 8px; right: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%;
-  background: transparent; color: #73879C; font-size: 24px; line-height: 1; cursor: pointer; }
-.pe-cerrar:hover { background-color: #F5F7FA; color: #2A3F54; }
+/* Columna del texto */
+.pe-contenido { flex: none; width: 540px; max-width: 100%; padding: 44px; display: flex; flex-direction: column;
+  gap: 28px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #CBD3DB transparent; }
+.pe-cabeza { display: flex; flex-direction: column; gap: 12px; }
+.pe-dialogo .pe-etiqueta { margin: 0; font-size: 15px; line-height: 1.4; font-weight: 600; color: #169F85; }
+.pe-dialogo .pe-titulo { margin: 0; padding: 0; font-family: inherit; font-size: 34px; line-height: 1.15;
+  font-weight: 700; letter-spacing: -0.02em; color: #2A3F54; text-wrap: balance; }
+.pe-dialogo .pe-texto { margin: 0; font-size: 16px; line-height: 1.5; color: #73879C; }
 
-.pe-cabeza { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.pe-icono { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
-  border-radius: 50%; background-color: #E8F8F5; color: #169F85; font-size: 14px; }
-.pe-etiqueta { font-size: 11px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: #169F85; }
+.pe-ventajas { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.pe-ventaja { display: flex; gap: 16px; margin: 0; }
+.pe-ventaja-icono { flex: none; width: 40px; height: 40px; border-radius: 12px; background-color: #E8F8F5;
+  display: flex; align-items: center; justify-content: center; }
+.pe-ventaja-texto { display: flex; flex-direction: column; gap: 2px; }
+.pe-ventaja-titulo { font-size: 16px; line-height: 1.4; font-weight: 600; color: #2A3F54; }
+.pe-ventaja-detalle { font-size: 15px; line-height: 1.45; color: #73879C; }
 
-.pe-dialogo h2 { margin: 0 34px 6px 0; font-size: 19px; font-weight: 600; line-height: 1.3; color: #2A3F54; }
-.pe-texto { margin: 0 0 10px; }
-.pe-puntos { margin: 0 0 12px; padding-left: 18px; }
-.pe-puntos li { margin-bottom: 3px; }
-.pe-previa { margin: 0 0 12px; padding: 6px 10px; border-radius: 6px; background-color: #F5F7FA; color: #73879C; font-size: 12px; }
-.pe-previa[hidden] { display: none; }
+.pe-pie { display: flex; flex-direction: column; gap: 16px; }
+.pe-acciones { display: flex; gap: 12px; }
+.pe-dialogo .pe-btn { flex: 1 1 0; height: 52px; margin: 0; padding: 0 16px; border-radius: 14px; font-family: inherit;
+  font-size: 16px; line-height: 1; font-weight: 600; white-space: nowrap; cursor: pointer; text-transform: none;
+  box-shadow: none; transition: background-color 0.12s ease-out; }
+.pe-dialogo .pe-pri { border: 0; background-color: #1ABB9C; color: #FFFFFF; }
+.pe-dialogo .pe-pri:hover:not(:disabled) { background-color: #169F85; }
+.pe-dialogo .pe-sec { border: 1px solid #CBD3DB; background-color: #FFFFFF; color: #2A3F54; }
+.pe-dialogo .pe-sec:hover:not(:disabled) { border-color: #2A3F54; }
+.pe-dialogo .pe-btn:disabled { opacity: 0.65; cursor: default; }
+.pe-dialogo .pe-nota { margin: 0; font-size: 14px; line-height: 1.5; color: #73879C; }
 
-.pe-acciones { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-.pe-btn { min-height: 40px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
-  border: 1px solid transparent; }
-.pe-btn:disabled { opacity: 0.65; cursor: default; }
-.pe-btn:focus-visible, .pe-cerrar:focus-visible { outline: 3px solid rgba(26, 187, 156, 0.45); outline-offset: 2px; }
-.pe-pri { background-color: #1ABB9C; border-color: #169F85; color: #fff; }
-.pe-pri:hover:not(:disabled) { background-color: #169F85; }
-.pe-sec { background-color: #fff; border-color: #D5DBE1; color: #34495E; }
-.pe-sec:hover:not(:disabled) { background-color: #F5F7FA; }
-.pe-nota { margin: 10px 0 0; color: #73879C; font-size: 11.5px; text-align: right; }
+.pe-dialogo .pe-cerrar { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; margin: 0; padding: 0;
+  border: 0; border-radius: 50%; background-color: #FFFFFF; color: #2A3F54; display: flex; align-items: center;
+  justify-content: center; cursor: pointer; }
+.pe-dialogo .pe-cerrar:hover { background-color: #F5F7FA; }
+.pe-dialogo button:focus { outline: none; }
+.pe-dialogo button:focus-visible { outline: 3px solid rgba(26, 187, 156, 0.45); outline-offset: 2px; }
 
-/* Pantallas angostas: botones a lo ancho, la nueva versión arriba */
-@media (max-width: 420px) {
-  .pe-dialogo { padding: 18px 16px 14px; }
-  .pe-dialogo h2 { font-size: 17px; }
-  .pe-acciones { flex-direction: column-reverse; }
-  .pe-btn { width: 100%; }
-  .pe-nota { text-align: center; }
+/* Vista de la captura nueva (solo ilustración: tres pasos, el resumen del pedido y el botón para guardarlo) */
+.pe-ilustracion { flex: 1; min-width: 0; padding: 72px 36px 44px; background-color: #D1F1EB; display: flex;
+  flex-direction: column; justify-content: center; gap: 16px; }
+.pe-tarjeta { display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 18px; background-color: #FFFFFF; }
+.pe-paso { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; }
+.pe-paso-marca { flex: none; width: 28px; height: 28px; border-radius: 50%; background-color: #1ABB9C; display: flex;
+  align-items: center; justify-content: center; }
+.pe-paso-actual { font-weight: 700; }
+.pe-paso-actual .pe-paso-marca { background-color: transparent; border: 2px solid #1ABB9C; color: #169F85;
+  font-size: 14px; font-weight: 700; }
+.pe-resumen { gap: 16px; }
+.pe-resumen-titulo { font-size: 15px; font-weight: 700; }
+.pe-renglones { display: flex; flex-direction: column; gap: 12px; }
+.pe-renglon { display: flex; justify-content: space-between; }
+.pe-barra { height: 10px; border-radius: 5px; background-color: #DCE1E7; }
+.pe-total { display: flex; align-items: center; justify-content: space-between; padding-top: 16px;
+  border-top: 1px solid #E3E7EC; font-size: 15px; font-weight: 600; }
+.pe-total .pe-barra { width: 76px; height: 14px; border-radius: 7px; background-color: #2A3F54; }
+.pe-guardar { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 20px; border-radius: 18px;
+  background-color: #2A3F54; color: #FFFFFF; font-size: 14px; line-height: 1.4; font-weight: 500; }
+
+/* Pantallas medianas: una columna, sin la ilustración */
+@media (max-width: 999px) {
+  .pe-dialogo { max-width: 560px; }
+  .pe-contenido { width: 100%; }
+  .pe-ilustracion { display: none; }
+  .pe-dialogo .pe-titulo { margin-right: 36px; }
+}
+
+/* Celular: hoja desde abajo, botones uno sobre otro (la nueva versión arriba) */
+@media (max-width: 600px) {
+  .pe-fondo { align-items: flex-end; padding: 0; }
+  .pe-dialogo { max-width: none; max-height: 92vh; max-height: 92dvh; margin: 0; border-radius: 24px 24px 0 0;
+    animation-name: pe-subir; animation-duration: 0.24s; }
+  .pe-contenido { padding: 28px 24px 32px; gap: 24px; }
+  .pe-cabeza { gap: 10px; }
+  .pe-dialogo .pe-titulo { font-size: 28px; }
+  .pe-ventaja { gap: 14px; }
+  .pe-pie { gap: 10px; }
+  .pe-acciones { flex-direction: column; gap: 10px; }
+  .pe-dialogo .pe-btn { flex: none; width: 100%; }
+  .pe-dialogo .pe-nota { margin-top: 6px; }
+  .pe-dialogo .pe-cerrar { top: 14px; right: 14px; }
+}
+@keyframes pe-subir { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pe-dialogo { animation: none; }
+  .pe-dialogo .pe-btn { transition: none; }
 }

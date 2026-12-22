@@ -1563,8 +1563,8 @@ if (!isset($_SESSION["nombre"])) {
               <div class="col-md-2 col-sm-3" id="btn_entregado">
                 <ul class="nav navbar-right panel_toolbox">
                   <li>
-                    <a class="btn btn-app" style="background: #0BF6BF; color: black; border-radius: 10px;">
-                      <i class="fa fa-inbox" onclick="pasar_texto1();"></i>Entregado
+                    <a class="btn btn-app" style="background: #0BF6BF; color: black; border-radius: 10px;" onclick="pasar_texto1();">
+                      <i class="fa fa-inbox"></i>Entregado
                     </a>
 
                   </li>
@@ -1574,8 +1574,8 @@ if (!isset($_SESSION["nombre"])) {
               <div class="col-md-2 col-sm-3">
                 <ul class="nav navbar-right panel_toolbox">
                   <li>
-                    <a class="btn btn-app" style="background: #7E0CA8; color: white; border-radius: 10px;">
-                      <i class="fa fa-inbox" onclick="pasar_texto5();"></i>Entregado*
+                    <a class="btn btn-app" style="background: #7E0CA8; color: white; border-radius: 10px;" onclick="pasar_texto5();">
+                      <i class="fa fa-inbox"></i>Entregado*
                     </a>
 
                   </li>
@@ -1631,8 +1631,8 @@ if (!isset($_SESSION["nombre"])) {
               <div class="col-md-2 col-sm-3">
                 <ul class="nav navbar-right panel_toolbox">
                   <li>
-                    <a class="btn btn-app" style="background: #09A004; color: white; border-radius: 10px;">
-                      <i class="" onclick="pasar_texto9();">Listo para entrega</i>
+                    <a class="btn btn-app" style="background: #09A004; color: white; border-radius: 10px;" onclick="pasar_texto9();">
+                      <i class="">Listo para entrega</i>
                     </a>
 
                   </li>
@@ -1646,8 +1646,8 @@ if (!isset($_SESSION["nombre"])) {
               <div class="col-md-2 col-sm-3">
                 <ul class="nav navbar-right panel_toolbox">
                   <li>
-                    <a class="btn btn-app" style="background: #BF0E13; color: white; border-radius: 10px;">
-                      <i class="fa fa-inbox" onclick="pasar_texto6();"></i>Cancelado
+                    <a class="btn btn-app" style="background: #BF0E13; color: white; border-radius: 10px;" onclick="pasar_texto6();">
+                      <i class="fa fa-inbox"></i>Cancelado
                     </a>
 
                   </li>
@@ -1657,8 +1657,8 @@ if (!isset($_SESSION["nombre"])) {
               <div class="col-md-2 col-sm-3">
                 <ul class="nav navbar-right panel_toolbox">
                   <li>
-                    <a class="btn btn-app" style="background: #FFFFFF; color: black; border-radius: 10px;">
-                      <i class="fa fa-inbox" onclick="pasar_texto7();"></i>Otro
+                    <a class="btn btn-app" style="background: #FFFFFF; color: black; border-radius: 10px;" onclick="pasar_texto7();">
+                      <i class="fa fa-inbox"></i>Otro
                     </a>
 
                   </li>
